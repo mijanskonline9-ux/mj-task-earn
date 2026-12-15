@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
+header h1{margin:0}
+header p{color:#dbeafe}
+.container{max-width:600px;margin:auto;padding:18px}
+.back{color:#0878d1;text-decoration:none}
+.card{background:white;padding:20px;border-radius:14px;margin:18px 0;box-shadow:0 3px 12px #0000000c}
+.option{display:block;background:#f1f5f9;padding:13px;margin:10px 0;border-radius:9px;cursor:pointer}
+.option input{margin-right:8px}
+button{background:#0878d1;color:white;border:0;padding:13px 20px;border-radius:8px;font-size:15px}
+#result{font-size:18px;font-weight:bold;color:#0878d1}
+.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🧠 MJ Quiz</h1>
+<p>Test Your Knowledge</p>
+</header>
+
+<div class="container">
+<a class="back" href="index.html">← Back to Home</a>
+
+<div class="card">
+<h2>Welcome to Quiz</h2>
+<p>সঠিক উত্তর নির্বাচন করুন এবং নিজের স্কোর দেখুন।</p>
+<p><b>Questions:</b> 5</p>
+<p><b>Reward:</b> Demo - ₹0</p>
+<button onclick="startQuiz()">Start Quiz</button>
+</div>
+
+<div class="card" id="quizBox" style="display:none">
+<h3 id="questionNumber"></h3>
+<h3 id="question"></h3>
+<div id="options"></div>
+<button onclick="nextQuestion()">Next Question</button>
+</div>
+
+<div class="card" id="resultBox" style="display:none">
+<h2>Quiz Result 🏆</h2>
+<p id="result"></p>
+<button onclick="startQuiz()">Play Again</button>
+</div>
+
+<div class="notice">
+⚠️ এটি Demo Quiz। বর্তমানে কোনো বাস্তব অর্থ বা Reward দেওয়া হচ্ছে না। Quiz Score শুধু এই পেজে দেখানো হবে।
+</div>
+</div>
+
+<script>
+const questions=[
+{q:"বাংলাদেশের রাজধানী কোনটি?",o:["ঢাকা","কলকাতা","দিল্লি","মুম্বাই"],a:0},
+{q:"সূর্য কোন দিকে ওঠে?",o:["পশ্চিম","উত্তর","পূর্ব","দক্ষিণ"],a:2},
+{q:"এক সপ্তাহে কত দিন?",o:["৫ দিন","৬ দিন","৭ দিন","৮ দিন"],a:2},
+{q:"পৃথিবীর উপগ্রহ কোনটি?",o:["সূর্য","চাঁদ","মঙ্গল","শুক্র"],a:1},
+{q:"পানির রাসায়নিক সংকেত কী?",o:["CO2","O2","H2O","NaCl"],a:2}
+];
+
+let current=0,score=0,selected=-1;
+
+function startQuiz(){
+current=0;score=0;
+document.getElementById("resultBox").style.display="none";
+document.getElementById("quizBox").style.display="block";
+showQuestion();
+}
+
+function showQuestion(){
+selected=-1;
+let q=questions[current];
+document.getElementById("questionNumber").textContent="Question "+(current+1)+" / "+questions.length;
+document.getElementById("question").textContent=q.q;
+let html="";
+q.o.forEach((option,i)=>{
+html+='<label class="option"><input type="radio" name="answer" value="'+i+'"> '+option+'</label>';
+});
+document.getElementById("options").innerHTML=html;
+}
+
+function nextQuestion(){
+let selectedOption=document.querySelector('input[name="answer"]:checked');
+if(!selectedOption){
+alert("একটি উত্তর নির্বাচন করুন।");
+return;
+}
+if(Number(selectedOption.value)===questions[current].a)score++;
+current++;
+if(current<questions.length){
+showQuestion();
+}else{
+document.getElementById("quizBox").style.display="none";
+document.getElementById("resultBox").style.display="block";
+document.getElementById("result").textContent="আপনার স্কোর: "+score+" / "+questions.length;
+}
+}
+</script>
+</body>
+</html>
