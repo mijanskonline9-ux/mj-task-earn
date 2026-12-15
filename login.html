@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef4fb;font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:20px}
+.container{background:white;padding:28px 22px;border-radius:18px;width:100%;max-width:400px;box-shadow:0 5px 25px #0001}
+h1{text-align:center;color:#0759a5;margin-bottom:5px}
+p{text-align:center;color:#64748b}
+input{width:100%;padding:14px;margin:9px 0;border:1px solid #d1d5db;border-radius:9px;font-size:15px}
+button{width:100%;padding:14px;background:#0878d1;color:white;border:0;border-radius:9px;font-size:16px;margin-top:12px}
+.switch{text-align:center;margin-top:20px;color:#0878d1;cursor:pointer}
+.home{text-align:center;margin-top:20px}
+a{color:#0878d1;text-decoration:none}
+#message{font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>MJ TASK EARN</h1>
+<p>Welcome to your earning platform</p>
+
+<div id="register" style="display:none">
+<h2>Create Account</h2>
+<input id="regname" type="text" placeholder="Your Name">
+<input id="regemail" type="email" placeholder="Email Address">
+<input id="regpass" type="password" placeholder="Create Password">
+<button onclick="registerUser()">Register</button>
+<div class="switch" onclick="showLogin()">Already have an account? Login</div>
+</div>
+
+<div id="login">
+<h2>Login</h2>
+<input id="email" type="email" placeholder="Email Address">
+<input id="password" type="password" placeholder="Password">
+<button onclick="loginUser()">Login</button>
+<div class="switch" onclick="showRegister()">New User? Create Account</div>
+</div>
+
+<div id="message"></div>
+<div class="home"><a href="index.html">← Back to Home</a></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "YOUR_API_KEY",
+authDomain: "YOUR_PROJECT.firebaseapp.com",
+projectId: "YOUR_PROJECT_ID",
+storageBucket: "YOUR_PROJECT.appspot.com",
+messagingSenderId: "YOUR_SENDER_ID",
+appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+window.showRegister = () => {
+document.getElementById("login").style.display="none";
+document.getElementById("register").style.display="block";
+document.getElementById("message").textContent="";
+};
+
+window.showLogin = () => {
+document.getElementById("register").style.display="none";
+document.getElementById("login").style.display="block";
+document.getElementById("message").textContent="";
+};
+
+window.registerUser = async () => {
+const name=document.getElementById("regname").value.trim();
+const email=document.getElementById("regemail").value.trim();
+const pass=document.getElementById("regpass").value;
+const msg=document.getElementById("message");
+if(!name||!email||!pass){msg.textContent="সব তথ্য পূরণ করুন";return;}
+if(pass.length<6){msg.textContent="Password কমপক্ষে ৬ অক্ষরের দিন";return;}
+try{
+const result=await createUserWithEmailAndPassword(auth,email,pass);
+await updateProfile(result.user,{displayName:name});
+msg.textContent="Registration successful! এখন Login করুন।";
+showLogin();
+}catch(e){msg.textContent="Error: "+e.message;}
+};
+
+window.loginUser = async () => {
+const email=document.getElementById("email").value.trim();
+const pass=document.getElementById("password").value;
+const msg=document.getElementById("message");
+try{
+await signInWithEmailAndPassword(auth,email,pass);
+msg.textContent="Login successful!";
+window.location.href="index.html";
+}catch(e){msg.textContent="Login failed: "+e.message;}
+};
+</script>
+</body>
+</html>
