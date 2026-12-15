@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Dashboard - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#1e293b}
+header{background:#172554;color:white;padding:22px 16px}
+header h2{margin:0}
+header p{margin:7px 0 0;color:#cbd5e1}
+.container{max-width:700px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:14px;margin-bottom:15px;box-shadow:0 2px 9px #0000000d}
+.profile{display:flex;align-items:center;gap:13px}
+.avatar{width:55px;height:55px;background:#dbeafe;border-radius:50%;display:grid;place-items:center;font-size:27px}
+.small{font-size:13px;color:#64748b;overflow-wrap:anywhere}
+.balance{font-size:30px;font-weight:bold;color:#087443;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{background:white;padding:18px 10px;border-radius:12px;text-decoration:none;color:#1e293b;text-align:center;box-shadow:0 2px 8px #0000000d}
+.item span{font-size:27px}
+.item h3{font-size:15px;margin:8px 0}
+button{border:0;background:#dc2626;color:white;padding:12px 18px;border-radius:8px;cursor:pointer}
+a.home{display:inline-block;margin:12px 0;color:#2563eb;text-decoration:none}
+#message{font-size:14px;color:#b45309}
+footer{text-align:center;color:#64748b;font-size:13px;padding:20px}
+</style>
+</head>
+<body>
+
+<header>
+<h2>MJ TASK EARN</h2>
+<p>My Personal Dashboard</p>
+</header>
+
+<main class="container">
+
+<section class="card">
+<div class="profile">
+<div class="avatar">👤</div>
+<div>
+<h2 id="name">Loading...</h2>
+<div class="small" id="email"></div>
+</div>
+</div>
+<p class="small" id="userId"></p>
+</section>
+
+<section class="card">
+<h3>💰 My Wallet Balance</h3>
+<div class="balance">₹0.00</div>
+<p class="small">আপনার যাচাইকৃত Reward এখানে দেখানো হবে।</p>
+<p class="small">এটি বর্তমানে প্রাথমিক ডেমো ব্যালেন্স।</p>
+</section>
+
+<h3>My Activities</h3>
+<div class="grid">
+
+<a class="item" href="tasks.html">
+<span>🎬</span>
+<h3>Daily Tasks</h3>
+</a>
+
+<a class="item" href="survey.html">
+<span>📋</span>
+<h3>Paid Survey</h3>
+</a>
+
+<a class="item" href="quiz.html">
+<span>🧠</span>
+<h3>Play Quiz</h3>
+</a>
+
+<a class="item" href="advertisement.html">
+<span>📢</span>
+<h3>Advertisement</h3>
+</a>
+
+<a class="item" href="withdraw.html">
+<span>💳</span>
+<h3>Withdraw</h3>
+</a>
+
+<a class="item" href="leaderboard.html">
+<span>🏆</span>
+<h3>Leaderboard</h3>
+</a>
+
+</div>
+
+<section class="card" style="margin-top:18px">
+<h3>📜 Account Information</h3>
+<p id="created" class="small">Account information loading...</p>
+<p id="message"></p>
+</section>
+
+<button id="logout">Logout</button>
+<br>
+<a class="home" href="index.html">← Back to Home</a>
+
+</main>
+
+<footer>© 2026 MJ TASK EARN</footer>
+
+<script type="module">
+import { auth, db } from "./firebase.js";
+
+import {
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+import {
+ doc,
+ getDoc
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+const nameBox=document.getElementById("name");
+const emailBox=document.getElementById("email");
+const idBox=document.getElementById("userId");
+const createdBox=document.getElementById("created");
+const message=document.getElementById("message");
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  window.location.href="login.html";
+  return;
+ }
+
+ nameBox.textContent=user.displayName || "MJ TASK EARN Member";
+ emailBox.textContent=user.email || "";
+ idBox.textContent="User ID: "+user.uid;
+
+ try{
+  const ref=doc(db,"users",user.uid);
+  const snapshot=await getDoc(ref);
+
+  if(snapshot.exists()){
+   const data=snapshot.data();
+   nameBox.textContent=data.displayName || user.displayName || "Member";
+   createdBox.textContent="Account Email: "+(data.email || user.email);
+  }else{
+   createdBox.textContent="Profile document পাওয়া যায়নি।";
+  }
+ }catch(error){
+  message.textContent="Profile load error: "+error.message;
+ }
+});
+
+document.getElementById("logout").addEventListener("click",async()=>{
+ try{
+  await signOut(auth);
+  window.location.href="login.html";
+ }catch(error){
+  message.textContent="Logout error: "+error.message;
+ }
+});
+</script>
+
+</body>
+</html>
