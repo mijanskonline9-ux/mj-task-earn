@@ -12,7 +12,7 @@ body{margin:0;background:#eef4fb;font-family:Arial,sans-serif;display:flex;justi
 h1{text-align:center;color:#0759a5}
 p{text-align:center;color:#64748b}
 input{width:100%;padding:14px;margin:9px 0;border:1px solid #d1d5db;border-radius:9px;font-size:15px}
-button{width:100%;padding:14px;background:#0878d1;color:white;border:0;border-radius:9px;font-size:16px;margin-top:12px}
+button{width:100%;padding:14px;background:#0878d1;color:white;border:0;border-radius:9px;font-size:16px;margin-top:12px;cursor:pointer}
 .switch{text-align:center;margin-top:20px;color:#0878d1;cursor:pointer}
 .home{text-align:center;margin-top:20px}
 a{color:#0878d1;text-decoration:none}
@@ -20,6 +20,7 @@ a{color:#0878d1;text-decoration:none}
 </style>
 </head>
 <body>
+
 <div class="container">
 <h1>MJ TASK EARN</h1>
 <p>Welcome to your earning platform</p>
@@ -46,12 +47,19 @@ a{color:#0878d1;text-decoration:none}
 </div>
 
 <script type="module">
-import { auth } from "./firebase.js";
+import { auth, db } from "./firebase.js";
+
 import {
  createUserWithEmailAndPassword,
  signInWithEmailAndPassword,
  updateProfile
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+import {
+ doc,
+ setDoc,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const msg=document.getElementById("message");
 
@@ -76,6 +84,7 @@ document.getElementById("registerBtn").onclick=async()=>{
   msg.textContent="সব তথ্য পূরণ করুন।";
   return;
  }
+
  if(pass.length<6){
   msg.textContent="Password কমপক্ষে ৬ অক্ষরের দিন।";
   return;
@@ -83,13 +92,24 @@ document.getElementById("registerBtn").onclick=async()=>{
 
  try{
   msg.textContent="Account তৈরি হচ্ছে...";
+
   const result=await createUserWithEmailAndPassword(auth,email,pass);
+
   await updateProfile(result.user,{displayName:name});
+
+  await setDoc(doc(db,"users",result.user.uid),{
+   uid:result.user.uid,
+   email:result.user.email,
+   displayName:name,
+   createdAt:serverTimestamp()
+  });
+
   msg.textContent="Registration সফল হয়েছে!";
-  document.getElementById("register").style.display="none";
-  document.getElementById("login").style.display="block";
+
+  window.location.href="index.html";
+
  }catch(e){
-  msg.textContent="Error: "+e.message;
+  msg.textContent="Registration Error: "+e.message;
  }
 };
 
@@ -104,12 +124,16 @@ document.getElementById("loginBtn").onclick=async()=>{
 
  try{
   msg.textContent="Login হচ্ছে...";
+
   await signInWithEmailAndPassword(auth,email,pass);
+
   window.location.href="index.html";
+
  }catch(e){
   msg.textContent="Login Error: "+e.message;
  }
 };
 </script>
+
 </body>
 </html>
