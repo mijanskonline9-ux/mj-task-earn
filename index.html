@@ -5,31 +5,130 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MJ TASK EARN</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f5fa;color:#222}
-header{background:#172554;color:white;text-align:center;padding:25px 15px}
-header h1{margin:0;font-size:27px}
-header p{margin:8px 0 0;color:#dbeafe}
-.container{max-width:650px;margin:auto;padding:16px}
-.welcome,.wallet,.notice{background:white;padding:18px;border-radius:14px;margin-bottom:16px;box-shadow:0 2px 9px #00000010}
+
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f3f5fa;
+ color:#222;
+}
+
+header{
+ background:#172554;
+ color:white;
+ text-align:center;
+ padding:25px 15px;
+}
+
+header h1{
+ margin:0;
+ font-size:27px;
+}
+
+header p{
+ margin:8px 0 0;
+ color:#dbeafe;
+}
+
+.container{
+ max-width:650px;
+ margin:auto;
+ padding:16px;
+}
+
+.welcome,.wallet,.notice{
+ background:white;
+ padding:18px;
+ border-radius:14px;
+ margin-bottom:16px;
+ box-shadow:0 2px 9px #00000010;
+}
+
 .welcome{text-align:center}
-.wallet{text-align:center;background:#e0f2fe}
-.balance{font-size:30px;font-weight:bold;color:#087443;margin:10px}
-button,.main-btn{display:inline-block;border:0;border-radius:9px;padding:12px 20px;background:#2563eb;color:white;font-size:15px;text-decoration:none;cursor:pointer}
-#authArea{margin-top:15px}
-#userEmail{font-size:14px;color:#166534;overflow-wrap:anywhere;margin-bottom:12px}
-h2{font-size:20px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.item{background:white;border-radius:12px;padding:17px 10px;text-align:center;text-decoration:none;color:#222;box-shadow:0 2px 8px #00000010}
+
+.wallet{
+ text-align:center;
+ background:#e0f2fe;
+}
+
+.balance{
+ font-size:30px;
+ font-weight:bold;
+ color:#087443;
+ margin:10px;
+}
+
+.main-btn{
+ display:inline-block;
+ border:0;
+ border-radius:9px;
+ padding:12px 20px;
+ background:#2563eb;
+ color:white;
+ font-size:15px;
+ text-decoration:none;
+ cursor:pointer;
+ margin:5px;
+}
+
+#userEmail{
+ font-size:14px;
+ color:#166534;
+ overflow-wrap:anywhere;
+ margin-bottom:12px;
+}
+
+.grid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:12px;
+}
+
+.item{
+ background:white;
+ border-radius:12px;
+ padding:17px 10px;
+ text-align:center;
+ text-decoration:none;
+ color:#222;
+ box-shadow:0 2px 8px #00000010;
+}
+
 .item .emoji{font-size:27px}
-.item h3{font-size:16px;margin:9px 0}
-.item p{font-size:13px;color:#666;margin:0}
-.notice{border-left:4px solid #f59e0b;font-size:14px;line-height:1.6}
-footer{text-align:center;color:#777;padding:20px;font-size:13px}
-@media(max-width:350px){.grid{grid-template-columns:1fr}}
+
+.item h3{
+ font-size:16px;
+ margin:9px 0;
+}
+
+.item p{
+ font-size:13px;
+ color:#666;
+ margin:0;
+}
+
+.notice{
+ border-left:4px solid #f59e0b;
+ font-size:14px;
+ line-height:1.6;
+}
+
+footer{
+ text-align:center;
+ color:#777;
+ padding:20px;
+ font-size:13px;
+}
+
+@media(max-width:350px){
+ .grid{grid-template-columns:1fr}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -40,26 +139,50 @@ footer{text-align:center;color:#777;padding:20px;font-size:13px}
 <div class="container">
 
 <section class="welcome">
+
 <h2>Welcome to MJ TASK EARN 👋</h2>
+
 <p>আপনার অনলাইন আয়ের নতুন প্ল্যাটফর্মে স্বাগতম।</p>
 
 <div id="authArea">
+
 <p id="userEmail"></p>
-<a id="loginBtn" class="main-btn" href="login.html">Login / Register</a>
-<button id="logoutBtn" style="display:none">Logout</button>
+
+<a id="loginBtn" class="main-btn" href="login.html">
+Login / Register
+</a>
+
+<a id="dashboardBtn" class="main-btn"
+href="dashboard.html"
+style="display:none;background:#087443">
+My Dashboard
+</a>
+
+<button id="logoutBtn" class="main-btn"
+style="display:none;background:#dc2626">
+Logout
+</button>
+
 </div>
+
 <p id="authMessage" style="font-size:13px;color:#555"></p>
+
 </section>
 
 <section class="wallet">
+
 <h2>My Wallet Balance</h2>
+
 <div class="balance">₹0.00</div>
+
 <p>আপনার বর্তমান ব্যালেন্স</p>
+
 </section>
 
 <h2>Explore Earning Options</h2>
 
 <div class="grid">
+
 <a class="item" href="tasks.html">
 <div class="emoji">🎬</div>
 <h3>Daily Tasks</h3>
@@ -95,51 +218,83 @@ footer{text-align:center;color:#777;padding:20px;font-size:13px}
 <h3>Leaderboard</h3>
 <p>Top earning members</p>
 </a>
+
 </div>
 
 <section class="notice" style="margin-top:20px">
+
 <h3>Important Notice</h3>
+
 ⚠️ কোনো কাজের জন্য টাকা জমা দেবেন না। আয় ও পেমেন্টের নিয়ম প্রকাশিত হওয়ার পরেই কাজ শুরু করুন।
+
 </section>
 
 </div>
 
-<footer>© 2026 MJ TASK EARN</footer>
+<footer>
+© 2026 MJ TASK EARN
+</footer>
 
 <script type="module">
+
 import { auth } from "./firebase.js";
+
 import {
-  onAuthStateChanged,
-  signOut
+ onAuthStateChanged,
+ signOut
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
-const loginBtn = document.getElementById("loginBtn");
-const logoutBtn = document.getElementById("logoutBtn");
-const userEmail = document.getElementById("userEmail");
-const authMessage = document.getElementById("authMessage");
+const loginBtn=document.getElementById("loginBtn");
+const dashboardBtn=document.getElementById("dashboardBtn");
+const logoutBtn=document.getElementById("logoutBtn");
+const userEmail=document.getElementById("userEmail");
+const authMessage=document.getElementById("authMessage");
 
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    loginBtn.style.display = "none";
-    logoutBtn.style.display = "inline-block";
-    userEmail.textContent = "Logged in: " + (user.email || "User");
-    authMessage.textContent = "আপনি সফলভাবে লগইন করেছেন।";
-  } else {
-    loginBtn.style.display = "inline-block";
-    logoutBtn.style.display = "none";
-    userEmail.textContent = "";
-    authMessage.textContent = "আপনার অ্যাকাউন্টে প্রবেশ করুন।";
-  }
+onAuthStateChanged(auth,(user)=>{
+
+ if(user){
+
+  loginBtn.style.display="none";
+  dashboardBtn.style.display="inline-block";
+  logoutBtn.style.display="inline-block";
+
+  userEmail.textContent=
+  "Welcome, "+(user.displayName || user.email);
+
+  authMessage.textContent=
+  "আপনি সফলভাবে লগইন করেছেন।";
+
+ }else{
+
+  loginBtn.style.display="inline-block";
+  dashboardBtn.style.display="none";
+  logoutBtn.style.display="none";
+
+  userEmail.textContent="";
+
+  authMessage.textContent=
+  "আপনার অ্যাকাউন্টে প্রবেশ করুন।";
+
+ }
+
 });
 
-logoutBtn.addEventListener("click", async () => {
-  try {
-    await signOut(auth);
-    alert("আপনি Logout করেছেন।");
-  } catch (error) {
-    alert("Logout করতে সমস্যা হয়েছে: " + error.message);
-  }
+logoutBtn.addEventListener("click",async()=>{
+
+ try{
+
+  await signOut(auth);
+
+  window.location.href="index.html";
+
+ }catch(error){
+
+  alert("Logout Error: "+error.message);
+
+ }
+
 });
+
 </script>
 
 </body>
