@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paid Survey - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
+header h1{margin:0}
+header p{color:#dbeafe}
+.container{max-width:600px;margin:auto;padding:18px}
+.back{color:#0878d1;text-decoration:none}
+.card{background:white;padding:19px;border-radius:14px;margin:17px 0;box-shadow:0 3px 12px #0000000c}
+.card h3{margin-top:0}
+.card p{font-size:14px;color:#64748b;line-height:1.5}
+.reward{color:#15803d;font-weight:bold}
+button{background:#0878d1;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px}
+.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+<h1>📋 Paid Survey</h1>
+<p>Share Your Opinion - MJ TASK EARN</p>
+</header>
+
+<div class="container">
+<a class="back" href="index.html">← Back to Home</a>
+
+<div class="card">
+<h3>Welcome to Paid Survey</h3>
+<p>আপনার মতামত শেয়ার করে Survey-তে অংশগ্রহণ করুন।</p>
+</div>
+
+<div class="card">
+<h3>📊 Survey 1: General Feedback</h3>
+<p>একটি অনলাইন প্ল্যাটফর্ম সম্পর্কে আপনার মতামত দিন।</p>
+<p class="reward">Reward: Demo - ₹0</p>
+<button onclick="startSurvey(1)">Start Survey</button>
+</div>
+
+<div class="card">
+<h3>🛍️ Survey 2: Shopping Habits</h3>
+<p>আপনার কেনাকাটার অভ্যাস সম্পর্কে কয়েকটি প্রশ্ন।</p>
+<p class="reward">Reward: Demo - ₹0</p>
+<button onclick="startSurvey(2)">Start Survey</button>
+</div>
+
+<div class="card">
+<h3>📱 Survey 3: Technology</h3>
+<p>প্রযুক্তি ও মোবাইল ব্যবহার সম্পর্কে আপনার মতামত দিন।</p>
+<p class="reward">Reward: Not available yet</p>
+<button onclick="alert('এই Survey এখনো চালু হয়নি।')">View Survey</button>
+</div>
+
+<div id="surveyBox" class="card" style="display:none">
+<h3>Survey Questions</h3>
+<p id="question"></p>
+<textarea id="answer" placeholder="আপনার উত্তর লিখুন" style="width:100%;height:100px;padding:12px;border:1px solid #ddd;border-radius:8px"></textarea>
+<br><br>
+<button onclick="submitSurvey()">Submit Answer</button>
+</div>
+
+<div class="notice">
+⚠️ গুরুত্বপূর্ণ: বর্তমানে এগুলি Demo Survey। বাস্তব Survey Provider যুক্ত না হওয়া পর্যন্ত কোনো অর্থ প্রদান বা আয়ের নিশ্চয়তা নেই।
+</div>
+</div>
+
+<script>
+let currentSurvey=0;
+
+function startSurvey(id){
+currentSurvey=id;
+document.getElementById("surveyBox").style.display="block";
+document.getElementById("question").textContent=
+id===1?"আপনার মতে একটি ভালো অনলাইন প্ল্যাটফর্মে কী থাকা উচিত?":
+"অনলাইন কেনাকাটা করার সময় আপনি কোন বিষয়টি বেশি গুরুত্ব দেন?";
+document.getElementById("answer").value="";
+document.getElementById("surveyBox").scrollIntoView({behavior:"smooth"});
+}
+
+function submitSurvey(){
+let answer=document.getElementById("answer").value.trim();
+if(!answer){
+alert("দয়া করে আপনার উত্তর লিখুন।");
+return;
+}
+alert("আপনার Demo Answer গ্রহণ করা হয়েছে। এটি সংরক্ষিত বা পেমেন্টের জন্য জমা হয়নি।");
+document.getElementById("answer").value="";
+document.getElementById("surveyBox").style.display="none";
+}
+</script>
+</body>
+</html>
