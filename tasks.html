@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Tasks - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:24px 18px;border-radius:0 0 22px 22px}
+header h1{margin:0}
+header p{margin-bottom:0;color:#dbeafe}
+.container{max-width:600px;margin:auto;padding:18px}
+.balance{background:#e0f2fe;padding:16px;border-radius:13px;margin-bottom:20px}
+.balance h2{margin:5px 0;color:#075985}
+.task{background:white;padding:18px;border-radius:14px;margin-bottom:14px;box-shadow:0 3px 12px #0000000c}
+.task h3{margin:0 0 9px}
+.task p{color:#64748b;font-size:14px;line-height:1.5}
+.reward{color:#15803d;font-weight:bold}
+button{background:#0878d1;color:white;border:0;border-radius:8px;padding:11px 18px;font-size:14px}
+button:disabled{background:#94a3b8}
+.notice{background:#fff7ed;color:#9a3412;padding:13px;border-radius:10px;font-size:13px}
+.back{text-decoration:none;color:#0878d1}
+</style>
+</head>
+<body>
+<header>
+<h1>🎬 Daily Tasks</h1>
+<p>MJ TASK EARN - Complete Tasks</p>
+</header>
+
+<div class="container">
+<a class="back" href="index.html">← Back to Home</a>
+
+<div class="balance">
+<p>Available Task Rewards</p>
+<h2>₹0.00</h2>
+<small>Rewards are subject to verification.</small>
+</div>
+
+<h2>Available Tasks</h2>
+
+<div class="task">
+<h3>📝 Task 1: Read and Learn</h3>
+<p>Read the platform instructions and learn how the task system works.</p>
+<p class="reward">Reward: Demo task - ₹0</p>
+<button onclick="completeTask(this)">Start Task</button>
+</div>
+
+<div class="task">
+<h3>📚 Task 2: General Knowledge</h3>
+<p>Learn something new and answer a simple knowledge question.</p>
+<p class="reward">Reward: Demo task - ₹0</p>
+<button onclick="completeTask(this)">Start Task</button>
+</div>
+
+<div class="task">
+<h3>📢 Task 3: Sponsored Activity</h3>
+<p>Sponsored tasks will appear here after an approved advertiser integration.</p>
+<p class="reward">Reward: Not available yet</p>
+<button onclick="alert('No sponsored task is available yet.')">View Task</button>
+</div>
+
+<div class="notice">
+⚠️ সতর্কতা: এই মুহূর্তে এগুলি Demo Task। কোনো বাস্তব পেমেন্ট বা আয় চালু নেই। যাচাই করা কাজ প্রকাশ না হওয়া পর্যন্ত কোনো আয় দাবি করা যাবে না।
+</div>
+
+</div>
+
+<script>
+function completeTask(button){
+alert("এটি একটি Demo Task। বাস্তব Task ও Reward চালু হলে এখানে কাজ জমা দেওয়ার ব্যবস্থা থাকবে।");
+}
+</script>
+</body>
+</html>
