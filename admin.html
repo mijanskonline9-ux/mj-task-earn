@@ -73,7 +73,7 @@ collection,
 getDocs
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-const ADMIN_UID="Vn1tuoe2ldg1srhFxDsadOnlQFv1";
+const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
 
 const message=document.getElementById("message");
 const userList=document.getElementById("userList");
@@ -89,19 +89,17 @@ userList.replaceChildren();
 
 try{
 const snapshot=await getDocs(collection(db,"users"));
-
 totalUsers.textContent=snapshot.size;
 
 snapshot.forEach((userDoc)=>{
 const user=userDoc.data();
-
 const tr=document.createElement("tr");
 
 const nameCell=document.createElement("td");
-nameCell.textContent=user.displayName || "No Name";
+nameCell.textContent=user.displayName||"No Name";
 
 const emailCell=document.createElement("td");
-emailCell.textContent=user.email || "No Email";
+emailCell.textContent=user.email||"No Email";
 
 const uidCell=document.createElement("td");
 uidCell.textContent=userDoc.id;
@@ -136,7 +134,7 @@ return;
 
 adminVerified=true;
 document.getElementById("adminEmail").textContent=
-"Admin: "+(user.email || "Email unavailable");
+"Admin: "+(user.email||"Email unavailable");
 
 loadUsers();
 });
