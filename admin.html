@@ -7,24 +7,27 @@
 <title>MJ TASK EARN - Admin Panel</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:20px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
-.container{max-width:900px;margin:auto}
+body{margin:0;padding:18px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+.container{max-width:950px;margin:auto}
 header{background:#0759a5;color:white;padding:22px;border-radius:14px}
-h1{margin:0;font-size:25px}
+h1{margin:0;font-size:26px}
 .card{background:white;padding:20px;margin-top:18px;border-radius:13px;box-shadow:0 3px 15px #0001}
-.count{font-size:32px;font-weight:bold;color:#0878d1}
-button{border:0;border-radius:8px;padding:11px 17px;background:#0878d1;color:white;font-size:15px;cursor:pointer}
+.count{font-size:34px;font-weight:bold;color:#0878d1}
+button{border:0;border-radius:8px;padding:11px 16px;background:#0878d1;color:white;font-size:15px;cursor:pointer}
 .logout{background:#dc2626}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;margin-top:15px}
+table{width:100%;border-collapse:collapse;margin-top:15px;min-width:650px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #e2e8f0;font-size:14px}
 th{background:#eff6ff}
-.uid{font-size:12px;overflow-wrap:anywhere}
+.uid{font-size:12px;overflow-wrap:anywhere;max-width:180px}
 #message{margin-top:15px;color:#475569}
+.detail{background:#f8fafc;padding:14px;border-radius:9px;margin-top:10px;overflow-wrap:anywhere}
+.detail p{margin:9px 0}
 </style>
 </head>
 <body>
 <div class="container">
+
 <header>
 <h1>MJ TASK EARN</h1>
 <p>Admin Control Panel</p>
@@ -44,7 +47,7 @@ th{background:#eff6ff}
 </div>
 
 <div class="card">
-<h2>Registered Users List</h2>
+<h2>Registered Users</h2>
 <div class="table-wrap">
 <table>
 <thead>
@@ -52,12 +55,22 @@ th{background:#eff6ff}
 <th>Name</th>
 <th>Email</th>
 <th>User ID</th>
+<th>Registration Date</th>
+<th>Details</th>
 </tr>
 </thead>
 <tbody id="userList"></tbody>
 </table>
 </div>
 </div>
+
+<div class="card">
+<h2>User Details</h2>
+<div id="userDetails">
+কোনো User নির্বাচন করা হয়নি।
+</div>
+</div>
+
 </div>
 
 <script type="module">
@@ -78,8 +91,37 @@ const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
 const message=document.getElementById("message");
 const userList=document.getElementById("userList");
 const totalUsers=document.getElementById("totalUsers");
+const userDetails=document.getElementById("userDetails");
 
 let adminVerified=false;
+
+function formatDate(timestamp){
+if(!timestamp || !timestamp.toDate){
+return "তথ্য পাওয়া যায়নি";
+}
+return timestamp.toDate().toLocaleString("en-IN");
+}
+
+function showDetails(user,id){
+userDetails.replaceChildren();
+
+const fields=[
+["Name",user.displayName||"No Name"],
+["Email",user.email||"No Email"],
+["User ID",id],
+["Registration Date",formatDate(user.createdAt)]
+];
+
+fields.forEach(([label,value])=>{
+const p=document.createElement("p");
+p.textContent=label+": "+value;
+
+const div=document.createElement("div");
+div.className="detail";
+div.appendChild(p);
+userDetails.appendChild(div);
+});
+}
 
 async function loadUsers(){
 if(!adminVerified)return;
@@ -105,7 +147,18 @@ const uidCell=document.createElement("td");
 uidCell.textContent=userDoc.id;
 uidCell.className="uid";
 
-tr.append(nameCell,emailCell,uidCell);
+const dateCell=document.createElement("td");
+dateCell.textContent=formatDate(user.createdAt);
+
+const actionCell=document.createElement("td");
+const viewButton=document.createElement("button");
+viewButton.textContent="View";
+viewButton.addEventListener("click",()=>{
+showDetails(user,userDoc.id);
+});
+actionCell.appendChild(viewButton);
+
+tr.append(nameCell,emailCell,uidCell,dateCell,actionCell);
 userList.appendChild(tr);
 });
 
