@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ TASK EARN - Admin Panel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+.container{max-width:900px;margin:auto}
+header{background:#0759a5;color:white;padding:22px;border-radius:14px}
+h1{margin:0;font-size:25px}
+.card{background:white;padding:20px;margin-top:18px;border-radius:13px;box-shadow:0 3px 15px #0001}
+.count{font-size:32px;font-weight:bold;color:#0878d1}
+button{border:0;border-radius:8px;padding:11px 17px;background:#0878d1;color:white;font-size:15px;cursor:pointer}
+.logout{background:#dc2626}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #e2e8f0;font-size:14px}
+th{background:#eff6ff}
+.uid{font-size:12px;overflow-wrap:anywhere}
+#message{margin-top:15px;color:#475569}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>MJ TASK EARN</h1>
+<p>Admin Control Panel</p>
+</header>
+
+<div class="card">
+<h2>Admin Account</h2>
+<p id="adminEmail">Checking account...</p>
+<button id="logoutBtn" class="logout">Logout</button>
+</div>
+
+<div class="card">
+<h2>Total Registered Users</h2>
+<div class="count" id="totalUsers">0</div>
+<button id="refreshBtn">Refresh Users</button>
+<p id="message">Loading...</p>
+</div>
+
+<div class="card">
+<h2>Registered Users List</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Email</th>
+<th>User ID</th>
+</tr>
+</thead>
+<tbody id="userList"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+
+import {
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+import {
+collection,
+getDocs
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+const ADMIN_UID="Vn1tuoe2ldg1srhFxDsadOnlQFv1";
+
+const message=document.getElementById("message");
+const userList=document.getElementById("userList");
+const totalUsers=document.getElementById("totalUsers");
+
+let adminVerified=false;
+
+async function loadUsers(){
+if(!adminVerified)return;
+
+message.textContent="Users loading...";
+userList.replaceChildren();
+
+try{
+const snapshot=await getDocs(collection(db,"users"));
+
+totalUsers.textContent=snapshot.size;
+
+snapshot.forEach((userDoc)=>{
+const user=userDoc.data();
+
+const tr=document.createElement("tr");
+
+const nameCell=document.createElement("td");
+nameCell.textContent=user.displayName || "No Name";
+
+const emailCell=document.createElement("td");
+emailCell.textContent=user.email || "No Email";
+
+const uidCell=document.createElement("td");
+uidCell.textContent=userDoc.id;
+uidCell.className="uid";
+
+tr.append(nameCell,emailCell,uidCell);
+userList.appendChild(tr);
+});
+
+message.textContent=snapshot.empty
+?"এখনো কোনো User পাওয়া যায়নি।"
+:"User List সফলভাবে লোড হয়েছে।";
+
+}catch(error){
+message.textContent="Error: "+error.message;
+}
+}
+
+onAuthStateChanged(auth,(user)=>{
+if(!user){
+window.location.href="login.html";
+return;
+}
+
+if(user.uid!==ADMIN_UID){
+document.querySelector(".container").replaceChildren();
+const warning=document.createElement("h2");
+warning.textContent="Access Denied - আপনি Admin নন।";
+document.querySelector(".container").appendChild(warning);
+return;
+}
+
+adminVerified=true;
+document.getElementById("adminEmail").textContent=
+"Admin: "+(user.email || "Email unavailable");
+
+loadUsers();
+});
+
+document.getElementById("refreshBtn").addEventListener("click",loadUsers);
+
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+await signOut(auth);
+window.location.href="login.html";
+});
+</script>
+</body>
+</html>
