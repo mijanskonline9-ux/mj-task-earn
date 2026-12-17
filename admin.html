@@ -5,26 +5,53 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MJ TASK EARN - Admin Panel</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+body{
+margin:0;padding:16px;
+font-family:Arial,sans-serif;
+background:#eef4fb;color:#1e293b
+}
 .container{max-width:950px;margin:auto}
-header{background:#0759a5;color:white;padding:22px;border-radius:14px}
-h1{margin:0;font-size:26px}
-.card{background:white;padding:20px;margin-top:18px;border-radius:13px;box-shadow:0 3px 15px #0001}
+header{
+background:#0759a5;color:white;
+padding:22px;border-radius:14px
+}
+h1{margin:0}
+.card{
+background:white;padding:20px;
+margin-top:18px;border-radius:13px;
+box-shadow:0 3px 15px #0001
+}
 .count{font-size:34px;font-weight:bold;color:#0878d1}
-button{border:0;border-radius:8px;padding:11px 16px;background:#0878d1;color:white;font-size:15px;cursor:pointer}
+button{
+border:0;border-radius:8px;
+padding:11px 16px;background:#0878d1;
+color:white;font-size:15px;cursor:pointer
+}
 .logout{background:#dc2626}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;margin-top:15px;min-width:650px}
-th,td{padding:12px;text-align:left;border-bottom:1px solid #e2e8f0;font-size:14px}
+table{
+width:100%;border-collapse:collapse;
+margin-top:15px;min-width:600px
+}
+th,td{
+padding:12px;text-align:left;
+border-bottom:1px solid #e2e8f0;
+font-size:14px
+}
 th{background:#eff6ff}
-.uid{font-size:12px;overflow-wrap:anywhere;max-width:180px}
-#message{margin-top:15px;color:#475569}
-.detail{background:#f8fafc;padding:14px;border-radius:9px;margin-top:10px;overflow-wrap:anywhere}
-.detail p{margin:9px 0}
+.uid{font-size:12px;overflow-wrap:anywhere}
+.detail{
+background:#f8fafc;padding:12px;
+border-radius:9px;margin-top:10px;
+overflow-wrap:anywhere
+}
+#message{color:#475569}
 </style>
 </head>
+
 <body>
 <div class="container">
 
@@ -96,28 +123,32 @@ const userDetails=document.getElementById("userDetails");
 let adminVerified=false;
 
 function formatDate(timestamp){
-if(!timestamp || !timestamp.toDate){
-return "তথ্য পাওয়া যায়নি";
-}
+if(!timestamp)return "তথ্য পাওয়া যায়নি";
+
+if(typeof timestamp.toDate==="function"){
 return timestamp.toDate().toLocaleString("en-IN");
+}
+
+return "তথ্য পাওয়া যায়নি";
 }
 
 function showDetails(user,id){
 userDetails.replaceChildren();
 
 const fields=[
-["Name",user.displayName||"No Name"],
-["Email",user.email||"No Email"],
+["Name",user.displayName || user.displayname || "No Name"],
+["Email",user.email || "No Email"],
 ["User ID",id],
 ["Registration Date",formatDate(user.createdAt)]
 ];
 
 fields.forEach(([label,value])=>{
+const div=document.createElement("div");
+div.className="detail";
+
 const p=document.createElement("p");
 p.textContent=label+": "+value;
 
-const div=document.createElement("div");
-div.className="detail";
 div.appendChild(p);
 userDetails.appendChild(div);
 });
@@ -135,10 +166,12 @@ totalUsers.textContent=snapshot.size;
 
 snapshot.forEach((userDoc)=>{
 const user=userDoc.data();
+const name=user.displayName || user.displayname || "No Name";
+
 const tr=document.createElement("tr");
 
 const nameCell=document.createElement("td");
-nameCell.textContent=user.displayName||"No Name";
+nameCell.textContent=name;
 
 const emailCell=document.createElement("td");
 emailCell.textContent=user.email||"No Email";
@@ -153,11 +186,12 @@ dateCell.textContent=formatDate(user.createdAt);
 const actionCell=document.createElement("td");
 const viewButton=document.createElement("button");
 viewButton.textContent="View";
+
 viewButton.addEventListener("click",()=>{
 showDetails(user,userDoc.id);
 });
-actionCell.appendChild(viewButton);
 
+actionCell.appendChild(viewButton);
 tr.append(nameCell,emailCell,uidCell,dateCell,actionCell);
 userList.appendChild(tr);
 });
@@ -179,6 +213,7 @@ return;
 
 if(user.uid!==ADMIN_UID){
 document.querySelector(".container").replaceChildren();
+
 const warning=document.createElement("h2");
 warning.textContent="Access Denied - আপনি Admin নন।";
 document.querySelector(".container").appendChild(warning);
@@ -186,6 +221,7 @@ return;
 }
 
 adminVerified=true;
+
 document.getElementById("adminEmail").textContent=
 "Admin: "+(user.email||"Email unavailable");
 
@@ -199,5 +235,6 @@ await signOut(auth);
 window.location.href="login.html";
 });
 </script>
+
 </body>
 </html>
