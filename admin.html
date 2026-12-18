@@ -8,22 +8,24 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:15px;background:#eef4fb;
-font-family:Arial;color:#1e293b}
+body{margin:0;padding:15px;background:#eef4fb;font-family:Arial;color:#1e293b}
 .container{max-width:1000px;margin:auto}
 header{background:#0759a5;color:white;padding:22px;border-radius:14px}
 .card{background:white;padding:18px;margin-top:16px;border-radius:12px;box-shadow:0 3px 12px #0001}
 h1,h2{margin-top:0}
 .count{font-size:32px;font-weight:bold;color:#0878d1}
 input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin:8px 0}
-button{padding:10px 15px;border:0;border-radius:7px;background:#0878d1;color:white;font-size:14px;cursor:pointer}
-.logout{background:#dc2626}
+button{padding:11px 15px;border:0;border-radius:7px;background:#0878d1;color:white;font-size:14px;cursor:pointer;margin:3px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.logout,.deduct{background:#dc2626}
+.add{background:#16a34a}
 table{width:100%;border-collapse:collapse;min-width:650px;margin-top:12px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #ddd;font-size:13px}
 th{background:#eff6ff}
 .table-wrap{overflow-x:auto}
 .detail{padding:12px;background:#f8fafc;margin-top:9px;border-radius:8px;overflow-wrap:anywhere}
 .small{color:#64748b;font-size:13px}
+#message,#walletMessage{overflow-wrap:anywhere}
 </style>
 </head>
 
@@ -32,7 +34,7 @@ th{background:#eff6ff}
 
 <header>
 <h1>MJ TASK EARN</h1>
-<p>Admin Control Panel - User Management</p>
+<p>Admin Control Panel - User & Wallet Management</p>
 </header>
 
 <div class="card">
@@ -51,7 +53,6 @@ th{background:#eff6ff}
 <div class="card">
 <h2>Search Users</h2>
 <input id="searchInput" placeholder="Search Name, Email or User ID">
-<p class="small">নাম, Email অথবা UID লিখে User খুঁজুন।</p>
 </div>
 
 <div class="card">
@@ -64,10 +65,56 @@ th{background:#eff6ff}
 <th>Email</th>
 <th>User ID</th>
 <th>Wallet</th>
-<th>Details</th>
+<th>Action</th>
 </tr>
 </thead>
 <tbody id="userList"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h2>Wallet Management</h2>
+
+<p><b>Selected User:</b></p>
+<div id="selectedUser" class="detail">
+কোনো User নির্বাচন করা হয়নি।
+</div>
+
+<p><b>Current Wallet Balance</b></p>
+<div class="count" id="currentBalance">₹0.00</div>
+
+<label>Amount (₹)</label>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
+
+<label>Transaction Note</label>
+<input id="note" type="text" maxlength="200" placeholder="Reason for transaction">
+
+<div>
+<button id="addBtn" class="add" disabled>Add Money</button>
+<button id="deductBtn" class="deduct" disabled>Deduct Money</button>
+</div>
+
+<p id="walletMessage"></p>
+</div>
+
+<div class="card">
+<h2>Transaction History</h2>
+<button id="historyBtn" disabled>Refresh History</button>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Amount</th>
+<th>Balance After</th>
+<th>Note</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody id="historyList">
+<tr><td colspan="5">User নির্বাচন করুন।</td></tr>
+</tbody>
 </table>
 </div>
 </div>
@@ -80,6 +127,7 @@ th{background:#eff6ff}
 </div>
 
 <script type="module">
+
 import {auth,db} from "./firebase.js";
 
 import {
@@ -89,48 +137,51 @@ signOut
 
 import {
 collection,
-getDocsFromServer
+getDocsFromServer,
+doc,
+getDoc,
+runTransaction,
+serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
 
-const list=document.getElementById("userList");
-const message=document.getElementById("message");
-const details=document.getElementById("userDetails");
-const total=document.getElementById("totalUsers");
-const search=document.getElementById("searchInput");
+const $=id=>document.getElementById(id);
 
 let users=[];
+let selectedId=null;
+let selectedUser=null;
 let adminVerified=false;
-let loading=false;
+let busy=false;
 
 function getName(u){
 const fields=[
 u.displayName,u.displayname,u.name,
-u.fullName,u.fullname,u.profile?.displayName,
-u.profile?.name
+u.fullName,u.fullname,
+u.profile?.displayName,u.profile?.name
 ];
 
 for(const v of fields){
-if(typeof v==="string" && v.trim())return v.trim();
+if(typeof v==="string"&&v.trim())return v.trim();
 }
 
 for(const [k,v] of Object.entries(u)){
 const key=k.toLowerCase().replace(/[_\s-]/g,"");
 if(["displayname","fullname","name"].includes(key)
-&& typeof v==="string" && v.trim())return v.trim();
+&&typeof v==="string"&&v.trim())return v.trim();
 }
+
 return "No Name";
 }
 
-function getWallet(u){
-const value=u.walletBalance ?? u.balance ?? u.wallet ?? 0;
-if(typeof value==="number")return "₹"+value.toFixed(2);
-if(typeof value==="string")return "₹"+value;
-if(typeof value==="object" && value!==null){
-return "₹"+(value.balance ?? value.amount ?? 0);
+function money(value){
+const n=Number(value);
+return "₹"+(Number.isFinite(n)?n:0).toFixed(2);
 }
-return "₹0.00";
+
+function getWallet(u){
+const value=u.walletBalance;
+return typeof value==="number"&&Number.isFinite(value)?value:0;
 }
 
 function getDate(v){
@@ -139,53 +190,54 @@ if(!v)return "তথ্য পাওয়া যায়নি";
 const d=typeof v.toDate==="function"?v.toDate():
 v.seconds?new Date(v.seconds*1000):new Date(v);
 return isNaN(d.getTime())?"তথ্য পাওয়া যায়নি":d.toLocaleString("en-IN");
-}catch{return "তথ্য পাওয়া যায়নি";}
+}catch{
+return "তথ্য পাওয়া যায়নি";
+}
 }
 
 function addDetail(label,value){
 const div=document.createElement("div");
 div.className="detail";
 div.textContent=label+": "+value;
-details.appendChild(div);
+$("userDetails").appendChild(div);
 }
 
 function showDetails(u,id){
-details.replaceChildren();
+$("userDetails").replaceChildren();
 addDetail("Name",getName(u));
 addDetail("Email",u.email||"No Email");
 addDetail("User ID",id);
-addDetail("Wallet Balance",getWallet(u));
+addDetail("Wallet Balance",money(getWallet(u)));
 addDetail("Registration Date",getDate(u.createdAt));
 addDetail("Account Status",u.status||"Not specified");
+}
 
-addDetail("Available Firestore Fields",Object.keys(u).join(", "));
+function updateWalletDisplay(){
+if(!selectedUser)return;
+$("currentBalance").textContent=money(getWallet(selectedUser));
 }
 
 function renderUsers(){
-list.replaceChildren();
+$("userList").replaceChildren();
 
-const q=search.value.trim().toLowerCase();
+const q=$("searchInput").value.trim().toLowerCase();
 
 const filtered=users.filter(item=>{
-const name=getName(item.data).toLowerCase();
-const email=(item.data.email||"").toLowerCase();
-const uid=item.id.toLowerCase();
-
-return name.includes(q)||email.includes(q)||uid.includes(q);
+return getName(item.data).toLowerCase().includes(q)
+||(item.data.email||"").toLowerCase().includes(q)
+||item.id.toLowerCase().includes(q);
 });
 
 filtered.forEach(item=>{
 const u=item.data;
 const tr=document.createElement("tr");
 
-const values=[
+[
 getName(u),
 u.email||"No Email",
 item.id,
-getWallet(u)
-];
-
-values.forEach(value=>{
+money(getWallet(u))
+].forEach(value=>{
 const td=document.createElement("td");
 td.textContent=value;
 tr.appendChild(td);
@@ -193,12 +245,15 @@ tr.appendChild(td);
 
 const td=document.createElement("td");
 const btn=document.createElement("button");
-btn.textContent="View";
-btn.addEventListener("click",()=>showDetails(u,item.id));
+btn.textContent="Select / View";
+
+btn.addEventListener("click",()=>{
+selectUser(item.id);
+});
+
 td.appendChild(btn);
 tr.appendChild(td);
-
-list.appendChild(tr);
+$("userList").appendChild(tr);
 });
 
 if(!filtered.length){
@@ -207,30 +262,225 @@ const td=document.createElement("td");
 td.colSpan=5;
 td.textContent="কোনো User পাওয়া যায়নি।";
 tr.appendChild(td);
-list.appendChild(tr);
+$("userList").appendChild(tr);
 }
 
-message.textContent=filtered.length+" জন User পাওয়া গেছে।";
+$("message").textContent=filtered.length+" জন User পাওয়া গেছে।";
 }
 
 async function loadUsers(){
-if(!adminVerified||loading)return;
-loading=true;
-message.textContent="Loading Users...";
+if(!adminVerified)return;
 
+$("message").textContent="Loading...";
 try{
 const snap=await getDocsFromServer(collection(db,"users"));
-users=snap.docs.map(doc=>({id:doc.id,data:doc.data()}));
-total.textContent=snap.size;
+
+users=snap.docs.map(d=>({
+id:d.id,
+data:d.data()
+}));
+
+$("totalUsers").textContent=snap.size;
 renderUsers();
+
+if(selectedId){
+const found=users.find(u=>u.id===selectedId);
+if(found){
+selectedUser=found.data;
+showDetails(selectedUser,selectedId);
+updateWalletDisplay();
+}
+}
+
 }catch(e){
-message.textContent="Error: "+e.message;
+$("message").textContent="Error: "+e.message;
+}
+}
+
+async function selectUser(id){
+const found=users.find(u=>u.id===id);
+if(!found)return;
+
+selectedId=id;
+
+try{
+const snap=await getDoc(doc(db,"users",id));
+if(!snap.exists())throw new Error("User not found");
+
+selectedUser=snap.data();
+
+$("selectedUser").textContent=
+getName(selectedUser)+" | "+(selectedUser.email||id);
+
+$("addBtn").disabled=false;
+$("deductBtn").disabled=false;
+$("historyBtn").disabled=false;
+
+updateWalletDisplay();
+showDetails(selectedUser,id);
+await loadHistory();
+
+$("walletMessage").textContent="User নির্বাচন সফল হয়েছে।";
+
+}catch(e){
+$("walletMessage").textContent="Error: "+e.message;
+}
+}
+
+async function loadHistory(){
+if(!adminVerified||!selectedId)return;
+
+const tbody=$("historyList");
+tbody.replaceChildren();
+
+try{
+const snap=await getDocsFromServer(
+collection(db,"users",selectedId,"transactions")
+);
+
+const records=snap.docs.map(d=>d.data());
+
+records.sort((a,b)=>{
+const da=a.createdAt?.seconds||0;
+const dbb=b.createdAt?.seconds||0;
+return dbb-da;
+});
+
+if(!records.length){
+const tr=document.createElement("tr");
+const td=document.createElement("td");
+td.colSpan=5;
+td.textContent="এখনও কোনো Transaction নেই।";
+tr.appendChild(td);
+tbody.appendChild(tr);
+return;
+}
+
+records.forEach(r=>{
+const tr=document.createElement("tr");
+
+[
+r.type==="add"?"ADD":"DEDUCT",
+money(r.amount),
+money(r.balanceAfter),
+r.note||"-",
+getDate(r.createdAt)
+].forEach(value=>{
+const td=document.createElement("td");
+td.textContent=value;
+tr.appendChild(td);
+});
+
+tbody.appendChild(tr);
+});
+
+}catch(e){
+$("walletMessage").textContent="History Error: "+e.message;
+}
+}
+
+async function changeWallet(type){
+
+if(!adminVerified||!selectedId||!selectedUser||busy)return;
+
+const amount=Number($("amount").value);
+const note=$("note").value.trim();
+
+if(!Number.isFinite(amount)||amount<=0){
+$("walletMessage").textContent="সঠিক Amount লিখুন।";
+return;
+}
+
+if(!note){
+$("walletMessage").textContent="Transaction Note লিখুন।";
+return;
+}
+
+if(amount>1000000){
+$("walletMessage").textContent="একবারে সর্বোচ্চ ₹10,00,000 অনুমোদিত।";
+return;
+}
+
+if(!confirm(
+type==="add"
+?"এই User-এর Wallet-এ "+money(amount)+" যোগ করবেন?"
+:"এই User-এর Wallet থেকে "+money(amount)+" কমাবেন?"
+))return;
+
+busy=true;
+$("addBtn").disabled=true;
+$("deductBtn").disabled=true;
+$("walletMessage").textContent="Transaction processing...";
+
+try{
+
+const userRef=doc(db,"users",selectedId);
+const historyRef=doc(
+collection(db,"users",selectedId,"transactions")
+);
+
+await runTransaction(db,async(transaction)=>{
+
+const userSnap=await transaction.get(userRef);
+
+if(!userSnap.exists()){
+throw new Error("User পাওয়া যায়নি।");
+}
+
+const current=userSnap.data().walletBalance??0;
+
+if(typeof current!=="number"||!Number.isFinite(current)||current<0){
+throw new Error("Wallet Balance সঠিক নয়।");
+}
+
+const newBalance=type==="add"
+?current+amount
+:current-amount;
+
+if(newBalance<0){
+throw new Error("Wallet-এ পর্যাপ্ত টাকা নেই।");
+}
+
+if(!Number.isFinite(newBalance)){
+throw new Error("Invalid balance.");
+}
+
+transaction.update(userRef,{
+walletBalance:newBalance
+});
+
+transaction.set(historyRef,{
+type:type,
+amount:amount,
+balanceAfter:newBalance,
+note:note,
+createdAt:serverTimestamp()
+});
+
+});
+
+$("amount").value="";
+$("note").value="";
+
+await loadUsers();
+await selectUser(selectedId);
+
+$("walletMessage").textContent=
+type==="add"
+?"টাকা সফলভাবে যোগ হয়েছে।"
+:"টাকা সফলভাবে Deduct হয়েছে।";
+
+}catch(e){
+$("walletMessage").textContent="Transaction Failed: "+e.message;
 }finally{
-loading=false;
+busy=false;
+$("addBtn").disabled=!selectedId;
+$("deductBtn").disabled=!selectedId;
 }
 }
 
 onAuthStateChanged(auth,user=>{
+
 if(!user){
 location.href="login.html";
 return;
@@ -244,19 +494,31 @@ return;
 }
 
 adminVerified=true;
-document.getElementById("adminEmail").textContent=
+
+$("adminEmail").textContent=
 "Admin: "+(user.email||"Email unavailable");
 
 loadUsers();
+
 });
 
-search.addEventListener("input",renderUsers);
-document.getElementById("refreshBtn").addEventListener("click",loadUsers);
+$("searchInput").addEventListener("input",renderUsers);
+$("refreshBtn").addEventListener("click",loadUsers);
+$("historyBtn").addEventListener("click",loadHistory);
 
-document.getElementById("logoutBtn").addEventListener("click",async()=>{
+$("addBtn").addEventListener("click",()=>{
+changeWallet("add");
+});
+
+$("deductBtn").addEventListener("click",()=>{
+changeWallet("deduct");
+});
+
+$("logoutBtn").addEventListener("click",async()=>{
 await signOut(auth);
 location.href="login.html";
 });
+
 </script>
 </body>
 </html>
