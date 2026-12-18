@@ -8,46 +8,45 @@
 <style>
 *{box-sizing:border-box}
 body{
-margin:0;padding:16px;
-font-family:Arial,sans-serif;
-background:#eef4fb;color:#1e293b
+  margin:0;padding:16px;
+  font-family:Arial,sans-serif;
+  background:#eef4fb;color:#1e293b
 }
 .container{max-width:950px;margin:auto}
 header{
-background:#0759a5;color:white;
-padding:22px;border-radius:14px
+  background:#0759a5;color:white;
+  padding:22px;border-radius:14px
 }
-h1{margin:0}
 .card{
-background:white;padding:20px;
-margin-top:18px;border-radius:13px;
-box-shadow:0 3px 15px #0001
+  background:white;padding:20px;
+  margin-top:18px;border-radius:13px;
+  box-shadow:0 3px 15px #0001
 }
 .count{font-size:34px;font-weight:bold;color:#0878d1}
 button{
-border:0;border-radius:8px;
-padding:11px 16px;background:#0878d1;
-color:white;font-size:15px;cursor:pointer
+  border:0;border-radius:8px;
+  padding:11px 16px;background:#0878d1;
+  color:white;font-size:15px;cursor:pointer
 }
 .logout{background:#dc2626}
 .table-wrap{overflow-x:auto}
 table{
-width:100%;border-collapse:collapse;
-margin-top:15px;min-width:600px
+  width:100%;border-collapse:collapse;
+  margin-top:15px;min-width:650px
 }
 th,td{
-padding:12px;text-align:left;
-border-bottom:1px solid #e2e8f0;
-font-size:14px
+  padding:12px;text-align:left;
+  border-bottom:1px solid #e2e8f0;
+  font-size:14px
 }
 th{background:#eff6ff}
-.uid{font-size:12px;overflow-wrap:anywhere}
 .detail{
-background:#f8fafc;padding:12px;
-border-radius:9px;margin-top:10px;
-overflow-wrap:anywhere
+  background:#f8fafc;padding:14px;
+  border-radius:9px;margin-top:10px;
+  overflow-wrap:anywhere
 }
 #message{color:#475569}
+.error{color:#dc2626}
 </style>
 </head>
 
@@ -100,6 +99,7 @@ overflow-wrap:anywhere
 </div>
 
 <script type="module">
+
 import {auth,db} from "./firebase.js";
 
 import {
@@ -109,7 +109,7 @@ signOut
 
 import {
 collection,
-getDocs
+getDocsFromServer
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
@@ -120,120 +120,224 @@ const totalUsers=document.getElementById("totalUsers");
 const userDetails=document.getElementById("userDetails");
 
 let adminVerified=false;
+let loading=false;
 
-function formatDate(timestamp){
-if(!timestamp)return "তথ্য পাওয়া যায়নি";
+function getUserName(user){
 
-if(typeof timestamp.toDate==="function"){
-return timestamp.toDate().toLocaleString("en-IN");
+  // Direct field check
+  const possibleNames=[
+    user.displayName,
+    user.displayname,
+    user.name,
+    user.fullName,
+    user.fullname
+  ];
+
+  for(const value of possibleNames){
+    if(typeof value==="string" && value.trim()){
+      return value.trim();
+    }
+  }
+
+  // Case-insensitive field check
+  for(const [key,value] of Object.entries(user)){
+    const normalized=key.toLowerCase().replace(/[_\s-]/g,"");
+
+    if(
+      ["displayname","name","fullname"].includes(normalized) &&
+      typeof value==="string" &&
+      value.trim()
+    ){
+      return value.trim();
+    }
+  }
+
+  // Nested profile check
+  if(user.profile && typeof user.profile==="object"){
+    const nested=
+      user.profile.displayName ||
+      user.profile.name ||
+      user.profile.fullName;
+
+    if(typeof nested==="string" && nested.trim()){
+      return nested.trim();
+    }
+  }
+
+  return "No Name";
 }
 
-return "তথ্য পাওয়া যায়নি";
+function formatDate(value){
+
+  if(!value)return "তথ্য পাওয়া যায়নি";
+
+  try{
+    let date;
+
+    if(typeof value.toDate==="function"){
+      date=value.toDate();
+    }else if(value.seconds){
+      date=new Date(value.seconds*1000);
+    }else{
+      date=new Date(value);
+    }
+
+    if(isNaN(date.getTime())){
+      return "তথ্য পাওয়া যায়নি";
+    }
+
+    return date.toLocaleString("en-IN");
+
+  }catch(error){
+    return "তথ্য পাওয়া যায়নি";
+  }
+}
+
+function addDetail(label,value){
+
+  const div=document.createElement("div");
+  div.className="detail";
+
+  const p=document.createElement("p");
+  p.textContent=label+": "+value;
+
+  div.appendChild(p);
+  userDetails.appendChild(div);
 }
 
 function showDetails(user,id){
-userDetails.replaceChildren();
 
-const fields=[
-["Name",user.displayName || user.displayname || "No Name"],
-["Email",user.email || "No Email"],
-["User ID",id],
-["Registration Date",formatDate(user.createdAt)]
-];
+  userDetails.replaceChildren();
 
-fields.forEach(([label,value])=>{
-const div=document.createElement("div");
-div.className="detail";
+  addDetail("Name",getUserName(user));
+  addDetail("Email",user.email || "No Email");
+  addDetail("User ID",id);
+  addDetail(
+    "Registration Date",
+    formatDate(user.createdAt)
+  );
 
-const p=document.createElement("p");
-p.textContent=label+": "+value;
-
-div.appendChild(p);
-userDetails.appendChild(div);
-});
+  if(getUserName(user)==="No Name"){
+    addDetail(
+      "Available Fields",
+      Object.keys(user).join(", ") || "No fields found"
+    );
+  }
 }
 
 async function loadUsers(){
-if(!adminVerified)return;
 
-message.textContent="Users loading...";
-userList.replaceChildren();
+  if(!adminVerified || loading)return;
 
-try{
-const snapshot=await getDocs(collection(db,"users"));
-totalUsers.textContent=snapshot.size;
+  loading=true;
+  message.textContent="Users loading...";
+  userList.replaceChildren();
 
-snapshot.forEach((userDoc)=>{
-const user=userDoc.data();
-const name=user.displayName || user.displayname || "No Name";
+  try{
 
-const tr=document.createElement("tr");
+    const snapshot=await getDocsFromServer(
+      collection(db,"users")
+    );
 
-const nameCell=document.createElement("td");
-nameCell.textContent=name;
+    totalUsers.textContent=snapshot.size;
 
-const emailCell=document.createElement("td");
-emailCell.textContent=user.email||"No Email";
+    snapshot.forEach((userDoc)=>{
 
-const uidCell=document.createElement("td");
-uidCell.textContent=userDoc.id;
-uidCell.className="uid";
+      const user=userDoc.data();
 
-const dateCell=document.createElement("td");
-dateCell.textContent=formatDate(user.createdAt);
+      const name=getUserName(user);
 
-const actionCell=document.createElement("td");
-const viewButton=document.createElement("button");
-viewButton.textContent="View";
+      const tr=document.createElement("tr");
 
-viewButton.addEventListener("click",()=>{
-showDetails(user,userDoc.id);
-});
+      const nameCell=document.createElement("td");
+      nameCell.textContent=name;
 
-actionCell.appendChild(viewButton);
-tr.append(nameCell,emailCell,uidCell,dateCell,actionCell);
-userList.appendChild(tr);
-});
+      const emailCell=document.createElement("td");
+      emailCell.textContent=user.email || "No Email";
 
-message.textContent=snapshot.empty
-?"এখনো কোনো User পাওয়া যায়নি।"
-:"User List সফলভাবে লোড হয়েছে।";
+      const uidCell=document.createElement("td");
+      uidCell.textContent=userDoc.id;
 
-}catch(error){
-message.textContent="Error: "+error.message;
-}
+      const dateCell=document.createElement("td");
+      dateCell.textContent=formatDate(user.createdAt);
+
+      const actionCell=document.createElement("td");
+
+      const viewButton=document.createElement("button");
+      viewButton.textContent="View";
+
+      viewButton.addEventListener("click",()=>{
+        showDetails(user,userDoc.id);
+      });
+
+      actionCell.appendChild(viewButton);
+
+      tr.append(
+        nameCell,
+        emailCell,
+        uidCell,
+        dateCell,
+        actionCell
+      );
+
+      userList.appendChild(tr);
+
+    });
+
+    message.textContent=snapshot.empty
+      ? "এখনো কোনো User পাওয়া যায়নি।"
+      : "User List সফলভাবে লোড হয়েছে।";
+
+  }catch(error){
+
+    message.textContent="Error: "+error.message;
+    message.className="error";
+
+  }finally{
+    loading=false;
+  }
 }
 
 onAuthStateChanged(auth,(user)=>{
-if(!user){
-window.location.href="login.html";
-return;
-}
 
-if(user.uid!==ADMIN_UID){
-document.querySelector(".container").replaceChildren();
+  if(!user){
+    window.location.href="login.html";
+    return;
+  }
 
-const warning=document.createElement("h2");
-warning.textContent="Access Denied - আপনি Admin নন।";
-document.querySelector(".container").appendChild(warning);
-return;
-}
+  if(user.uid!==ADMIN_UID){
 
-adminVerified=true;
+    adminVerified=false;
 
-document.getElementById("adminEmail").textContent=
-"Admin: "+(user.email||"Email unavailable");
+    document.querySelector(".container").replaceChildren();
 
-loadUsers();
+    const warning=document.createElement("h2");
+    warning.textContent="Access Denied - আপনি Admin নন।";
+
+    document.querySelector(".container").appendChild(warning);
+    return;
+  }
+
+  adminVerified=true;
+
+  document.getElementById("adminEmail").textContent=
+    "Admin: "+(user.email || "Email unavailable");
+
+  loadUsers();
+
 });
 
-document.getElementById("refreshBtn").addEventListener("click",loadUsers);
+document.getElementById("refreshBtn")
+.addEventListener("click",loadUsers);
 
-document.getElementById("logoutBtn").addEventListener("click",async()=>{
-await signOut(auth);
-window.location.href="login.html";
+document.getElementById("logoutBtn")
+.addEventListener("click",async()=>{
+
+  await signOut(auth);
+  window.location.href="login.html";
+
 });
+
 </script>
-
 </body>
 </html>
