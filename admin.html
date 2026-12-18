@@ -1,52 +1,29 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MJ TASK EARN - Admin Panel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MJ TASK EARN Admin</title>
 
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;padding:16px;
-  font-family:Arial,sans-serif;
-  background:#eef4fb;color:#1e293b
-}
-.container{max-width:950px;margin:auto}
-header{
-  background:#0759a5;color:white;
-  padding:22px;border-radius:14px
-}
-.card{
-  background:white;padding:20px;
-  margin-top:18px;border-radius:13px;
-  box-shadow:0 3px 15px #0001
-}
-.count{font-size:34px;font-weight:bold;color:#0878d1}
-button{
-  border:0;border-radius:8px;
-  padding:11px 16px;background:#0878d1;
-  color:white;font-size:15px;cursor:pointer
-}
+body{margin:0;padding:15px;background:#eef4fb;
+font-family:Arial;color:#1e293b}
+.container{max-width:1000px;margin:auto}
+header{background:#0759a5;color:white;padding:22px;border-radius:14px}
+.card{background:white;padding:18px;margin-top:16px;border-radius:12px;box-shadow:0 3px 12px #0001}
+h1,h2{margin-top:0}
+.count{font-size:32px;font-weight:bold;color:#0878d1}
+input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin:8px 0}
+button{padding:10px 15px;border:0;border-radius:7px;background:#0878d1;color:white;font-size:14px;cursor:pointer}
 .logout{background:#dc2626}
-.table-wrap{overflow-x:auto}
-table{
-  width:100%;border-collapse:collapse;
-  margin-top:15px;min-width:650px
-}
-th,td{
-  padding:12px;text-align:left;
-  border-bottom:1px solid #e2e8f0;
-  font-size:14px
-}
+table{width:100%;border-collapse:collapse;min-width:650px;margin-top:12px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #ddd;font-size:13px}
 th{background:#eff6ff}
-.detail{
-  background:#f8fafc;padding:14px;
-  border-radius:9px;margin-top:10px;
-  overflow-wrap:anywhere
-}
-#message{color:#475569}
-.error{color:#dc2626}
+.table-wrap{overflow-x:auto}
+.detail{padding:12px;background:#f8fafc;margin-top:9px;border-radius:8px;overflow-wrap:anywhere}
+.small{color:#64748b;font-size:13px}
 </style>
 </head>
 
@@ -55,12 +32,12 @@ th{background:#eff6ff}
 
 <header>
 <h1>MJ TASK EARN</h1>
-<p>Admin Control Panel</p>
+<p>Admin Control Panel - User Management</p>
 </header>
 
 <div class="card">
 <h2>Admin Account</h2>
-<p id="adminEmail">Checking account...</p>
+<p id="adminEmail">Checking...</p>
 <button id="logoutBtn" class="logout">Logout</button>
 </div>
 
@@ -72,6 +49,12 @@ th{background:#eff6ff}
 </div>
 
 <div class="card">
+<h2>Search Users</h2>
+<input id="searchInput" placeholder="Search Name, Email or User ID">
+<p class="small">নাম, Email অথবা UID লিখে User খুঁজুন।</p>
+</div>
+
+<div class="card">
 <h2>Registered Users</h2>
 <div class="table-wrap">
 <table>
@@ -80,7 +63,7 @@ th{background:#eff6ff}
 <th>Name</th>
 <th>Email</th>
 <th>User ID</th>
-<th>Registration Date</th>
+<th>Wallet</th>
 <th>Details</th>
 </tr>
 </thead>
@@ -91,15 +74,12 @@ th{background:#eff6ff}
 
 <div class="card">
 <h2>User Details</h2>
-<div id="userDetails">
-কোনো User নির্বাচন করা হয়নি।
-</div>
+<div id="userDetails">কোনো User নির্বাচন করা হয়নি।</div>
 </div>
 
 </div>
 
 <script type="module">
-
 import {auth,db} from "./firebase.js";
 
 import {
@@ -114,230 +94,169 @@ getDocsFromServer
 
 const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
 
+const list=document.getElementById("userList");
 const message=document.getElementById("message");
-const userList=document.getElementById("userList");
-const totalUsers=document.getElementById("totalUsers");
-const userDetails=document.getElementById("userDetails");
+const details=document.getElementById("userDetails");
+const total=document.getElementById("totalUsers");
+const search=document.getElementById("searchInput");
 
+let users=[];
 let adminVerified=false;
 let loading=false;
 
-function getUserName(user){
+function getName(u){
+const fields=[
+u.displayName,u.displayname,u.name,
+u.fullName,u.fullname,u.profile?.displayName,
+u.profile?.name
+];
 
-  // Direct field check
-  const possibleNames=[
-    user.displayName,
-    user.displayname,
-    user.name,
-    user.fullName,
-    user.fullname
-  ];
-
-  for(const value of possibleNames){
-    if(typeof value==="string" && value.trim()){
-      return value.trim();
-    }
-  }
-
-  // Case-insensitive field check
-  for(const [key,value] of Object.entries(user)){
-    const normalized=key.toLowerCase().replace(/[_\s-]/g,"");
-
-    if(
-      ["displayname","name","fullname"].includes(normalized) &&
-      typeof value==="string" &&
-      value.trim()
-    ){
-      return value.trim();
-    }
-  }
-
-  // Nested profile check
-  if(user.profile && typeof user.profile==="object"){
-    const nested=
-      user.profile.displayName ||
-      user.profile.name ||
-      user.profile.fullName;
-
-    if(typeof nested==="string" && nested.trim()){
-      return nested.trim();
-    }
-  }
-
-  return "No Name";
+for(const v of fields){
+if(typeof v==="string" && v.trim())return v.trim();
 }
 
-function formatDate(value){
+for(const [k,v] of Object.entries(u)){
+const key=k.toLowerCase().replace(/[_\s-]/g,"");
+if(["displayname","fullname","name"].includes(key)
+&& typeof v==="string" && v.trim())return v.trim();
+}
+return "No Name";
+}
 
-  if(!value)return "তথ্য পাওয়া যায়নি";
+function getWallet(u){
+const value=u.walletBalance ?? u.balance ?? u.wallet ?? 0;
+if(typeof value==="number")return "₹"+value.toFixed(2);
+if(typeof value==="string")return "₹"+value;
+if(typeof value==="object" && value!==null){
+return "₹"+(value.balance ?? value.amount ?? 0);
+}
+return "₹0.00";
+}
 
-  try{
-    let date;
-
-    if(typeof value.toDate==="function"){
-      date=value.toDate();
-    }else if(value.seconds){
-      date=new Date(value.seconds*1000);
-    }else{
-      date=new Date(value);
-    }
-
-    if(isNaN(date.getTime())){
-      return "তথ্য পাওয়া যায়নি";
-    }
-
-    return date.toLocaleString("en-IN");
-
-  }catch(error){
-    return "তথ্য পাওয়া যায়নি";
-  }
+function getDate(v){
+try{
+if(!v)return "তথ্য পাওয়া যায়নি";
+const d=typeof v.toDate==="function"?v.toDate():
+v.seconds?new Date(v.seconds*1000):new Date(v);
+return isNaN(d.getTime())?"তথ্য পাওয়া যায়নি":d.toLocaleString("en-IN");
+}catch{return "তথ্য পাওয়া যায়নি";}
 }
 
 function addDetail(label,value){
-
-  const div=document.createElement("div");
-  div.className="detail";
-
-  const p=document.createElement("p");
-  p.textContent=label+": "+value;
-
-  div.appendChild(p);
-  userDetails.appendChild(div);
+const div=document.createElement("div");
+div.className="detail";
+div.textContent=label+": "+value;
+details.appendChild(div);
 }
 
-function showDetails(user,id){
+function showDetails(u,id){
+details.replaceChildren();
+addDetail("Name",getName(u));
+addDetail("Email",u.email||"No Email");
+addDetail("User ID",id);
+addDetail("Wallet Balance",getWallet(u));
+addDetail("Registration Date",getDate(u.createdAt));
+addDetail("Account Status",u.status||"Not specified");
 
-  userDetails.replaceChildren();
+addDetail("Available Firestore Fields",Object.keys(u).join(", "));
+}
 
-  addDetail("Name",getUserName(user));
-  addDetail("Email",user.email || "No Email");
-  addDetail("User ID",id);
-  addDetail(
-    "Registration Date",
-    formatDate(user.createdAt)
-  );
+function renderUsers(){
+list.replaceChildren();
 
-  if(getUserName(user)==="No Name"){
-    addDetail(
-      "Available Fields",
-      Object.keys(user).join(", ") || "No fields found"
-    );
-  }
+const q=search.value.trim().toLowerCase();
+
+const filtered=users.filter(item=>{
+const name=getName(item.data).toLowerCase();
+const email=(item.data.email||"").toLowerCase();
+const uid=item.id.toLowerCase();
+
+return name.includes(q)||email.includes(q)||uid.includes(q);
+});
+
+filtered.forEach(item=>{
+const u=item.data;
+const tr=document.createElement("tr");
+
+const values=[
+getName(u),
+u.email||"No Email",
+item.id,
+getWallet(u)
+];
+
+values.forEach(value=>{
+const td=document.createElement("td");
+td.textContent=value;
+tr.appendChild(td);
+});
+
+const td=document.createElement("td");
+const btn=document.createElement("button");
+btn.textContent="View";
+btn.addEventListener("click",()=>showDetails(u,item.id));
+td.appendChild(btn);
+tr.appendChild(td);
+
+list.appendChild(tr);
+});
+
+if(!filtered.length){
+const tr=document.createElement("tr");
+const td=document.createElement("td");
+td.colSpan=5;
+td.textContent="কোনো User পাওয়া যায়নি।";
+tr.appendChild(td);
+list.appendChild(tr);
+}
+
+message.textContent=filtered.length+" জন User পাওয়া গেছে।";
 }
 
 async function loadUsers(){
+if(!adminVerified||loading)return;
+loading=true;
+message.textContent="Loading Users...";
 
-  if(!adminVerified || loading)return;
-
-  loading=true;
-  message.textContent="Users loading...";
-  userList.replaceChildren();
-
-  try{
-
-    const snapshot=await getDocsFromServer(
-      collection(db,"users")
-    );
-
-    totalUsers.textContent=snapshot.size;
-
-    snapshot.forEach((userDoc)=>{
-
-      const user=userDoc.data();
-
-      const name=getUserName(user);
-
-      const tr=document.createElement("tr");
-
-      const nameCell=document.createElement("td");
-      nameCell.textContent=name;
-
-      const emailCell=document.createElement("td");
-      emailCell.textContent=user.email || "No Email";
-
-      const uidCell=document.createElement("td");
-      uidCell.textContent=userDoc.id;
-
-      const dateCell=document.createElement("td");
-      dateCell.textContent=formatDate(user.createdAt);
-
-      const actionCell=document.createElement("td");
-
-      const viewButton=document.createElement("button");
-      viewButton.textContent="View";
-
-      viewButton.addEventListener("click",()=>{
-        showDetails(user,userDoc.id);
-      });
-
-      actionCell.appendChild(viewButton);
-
-      tr.append(
-        nameCell,
-        emailCell,
-        uidCell,
-        dateCell,
-        actionCell
-      );
-
-      userList.appendChild(tr);
-
-    });
-
-    message.textContent=snapshot.empty
-      ? "এখনো কোনো User পাওয়া যায়নি।"
-      : "User List সফলভাবে লোড হয়েছে।";
-
-  }catch(error){
-
-    message.textContent="Error: "+error.message;
-    message.className="error";
-
-  }finally{
-    loading=false;
-  }
+try{
+const snap=await getDocsFromServer(collection(db,"users"));
+users=snap.docs.map(doc=>({id:doc.id,data:doc.data()}));
+total.textContent=snap.size;
+renderUsers();
+}catch(e){
+message.textContent="Error: "+e.message;
+}finally{
+loading=false;
+}
 }
 
-onAuthStateChanged(auth,(user)=>{
+onAuthStateChanged(auth,user=>{
+if(!user){
+location.href="login.html";
+return;
+}
 
-  if(!user){
-    window.location.href="login.html";
-    return;
-  }
+if(user.uid!==ADMIN_UID){
+adminVerified=false;
+document.querySelector(".container").textContent=
+"Access Denied - আপনি Admin নন।";
+return;
+}
 
-  if(user.uid!==ADMIN_UID){
+adminVerified=true;
+document.getElementById("adminEmail").textContent=
+"Admin: "+(user.email||"Email unavailable");
 
-    adminVerified=false;
-
-    document.querySelector(".container").replaceChildren();
-
-    const warning=document.createElement("h2");
-    warning.textContent="Access Denied - আপনি Admin নন।";
-
-    document.querySelector(".container").appendChild(warning);
-    return;
-  }
-
-  adminVerified=true;
-
-  document.getElementById("adminEmail").textContent=
-    "Admin: "+(user.email || "Email unavailable");
-
-  loadUsers();
-
+loadUsers();
 });
 
-document.getElementById("refreshBtn")
-.addEventListener("click",loadUsers);
+search.addEventListener("input",renderUsers);
+document.getElementById("refreshBtn").addEventListener("click",loadUsers);
 
-document.getElementById("logoutBtn")
-.addEventListener("click",async()=>{
-
-  await signOut(auth);
-  window.location.href="login.html";
-
+document.getElementById("logoutBtn").addEventListener("click",async()=>{
+await signOut(auth);
+location.href="login.html";
 });
-
 </script>
 </body>
 </html>
