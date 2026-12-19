@@ -23,15 +23,8 @@ header{
  padding:25px 15px;
 }
 
-header h1{
- margin:0;
- font-size:27px;
-}
-
-header p{
- margin:8px 0 0;
- color:#dbeafe;
-}
+header h1{margin:0;font-size:27px}
+header p{margin:8px 0 0;color:#dbeafe}
 
 .container{
  max-width:650px;
@@ -98,17 +91,8 @@ header p{
 }
 
 .item .emoji{font-size:27px}
-
-.item h3{
- font-size:16px;
- margin:9px 0;
-}
-
-.item p{
- font-size:13px;
- color:#666;
- margin:0;
-}
+.item h3{font-size:16px;margin:9px 0}
+.item p{font-size:13px;color:#666;margin:0}
 
 .notice{
  border-left:4px solid #f59e0b;
@@ -141,7 +125,6 @@ footer{
 <section class="welcome">
 
 <h2>Welcome to MJ TASK EARN 👋</h2>
-
 <p>আপনার অনলাইন আয়ের নতুন প্ল্যাটফর্মে স্বাগতম।</p>
 
 <div id="authArea">
@@ -173,9 +156,13 @@ Logout
 
 <h2>My Wallet Balance</h2>
 
-<div class="balance">₹0.00</div>
+<div class="balance" id="walletBalance">₹0.00</div>
 
 <p>আপনার বর্তমান ব্যালেন্স</p>
+
+<p id="walletMessage" style="font-size:12px;color:#555">
+Wallet তথ্য লোড হচ্ছে...
+</p>
 
 </section>
 
@@ -222,11 +209,8 @@ Logout
 </div>
 
 <section class="notice" style="margin-top:20px">
-
 <h3>Important Notice</h3>
-
 ⚠️ কোনো কাজের জন্য টাকা জমা দেবেন না। আয় ও পেমেন্টের নিয়ম প্রকাশিত হওয়ার পরেই কাজ শুরু করুন।
-
 </section>
 
 </div>
@@ -237,20 +221,34 @@ Logout
 
 <script type="module">
 
-import { auth } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 
 import {
  onAuthStateChanged,
  signOut
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
+import {
+ doc,
+ onSnapshot
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
 const loginBtn=document.getElementById("loginBtn");
 const dashboardBtn=document.getElementById("dashboardBtn");
 const logoutBtn=document.getElementById("logoutBtn");
 const userEmail=document.getElementById("userEmail");
 const authMessage=document.getElementById("authMessage");
+const walletBalance=document.getElementById("walletBalance");
+const walletMessage=document.getElementById("walletMessage");
+
+let stopWalletListener=null;
 
 onAuthStateChanged(auth,(user)=>{
+
+ if(stopWalletListener){
+  stopWalletListener();
+  stopWalletListener=null;
+ }
 
  if(user){
 
@@ -264,6 +262,38 @@ onAuthStateChanged(auth,(user)=>{
   authMessage.textContent=
   "আপনি সফলভাবে লগইন করেছেন।";
 
+  walletBalance.textContent="₹0.00";
+  walletMessage.textContent="Wallet তথ্য লোড হচ্ছে...";
+
+  const userRef=doc(db,"users",user.uid);
+
+  stopWalletListener=onSnapshot(userRef,(snapshot)=>{
+
+   if(snapshot.exists()){
+
+    const data=snapshot.data();
+    const balance=Number(data.walletBalance || 0);
+
+    walletBalance.textContent="₹"+balance.toLocaleString("en-IN",{
+     minimumFractionDigits:2,
+     maximumFractionDigits:2
+    });
+
+    walletMessage.textContent="Wallet সফলভাবে আপডেট হয়েছে।";
+
+   }else{
+
+    walletBalance.textContent="₹0.00";
+    walletMessage.textContent="Wallet তথ্য পাওয়া যায়নি।";
+
+   }
+
+  },(error)=>{
+
+   walletMessage.textContent="Wallet Error: "+error.message;
+
+  });
+
  }else{
 
   loginBtn.style.display="inline-block";
@@ -271,9 +301,10 @@ onAuthStateChanged(auth,(user)=>{
   logoutBtn.style.display="none";
 
   userEmail.textContent="";
+  authMessage.textContent="আপনার অ্যাকাউন্টে প্রবেশ করুন।";
 
-  authMessage.textContent=
-  "আপনার অ্যাকাউন্টে প্রবেশ করুন।";
+  walletBalance.textContent="₹0.00";
+  walletMessage.textContent="Wallet দেখতে Login করুন।";
 
  }
 
@@ -282,15 +313,11 @@ onAuthStateChanged(auth,(user)=>{
 logoutBtn.addEventListener("click",async()=>{
 
  try{
-
   await signOut(auth);
-
   window.location.href="index.html";
 
  }catch(error){
-
   alert("Logout Error: "+error.message);
-
  }
 
 });
