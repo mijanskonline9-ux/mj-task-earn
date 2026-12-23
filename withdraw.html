@@ -3,28 +3,29 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Withdraw - MJ TASK EARN</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
+body{margin:0;background:#f1f5f9;font-family:Arial;color:#172033}
 header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
-header h1{margin:0}
-header p{color:#dbeafe}
 .container{max-width:600px;margin:auto;padding:18px}
+.card{background:white;padding:20px;border-radius:14px;margin:17px 0;box-shadow:0 3px 12px #0001}
 .back{color:#0878d1;text-decoration:none}
-.card{background:white;padding:20px;border-radius:14px;margin:17px 0;box-shadow:0 3px 12px #0000000c}
 .balance{background:#e0f2fe;color:#075985;padding:16px;border-radius:12px}
-.balance h2{font-size:28px;margin:8px 0}
+.balance h2{font-size:28px}
 input,select{width:100%;padding:14px;margin:9px 0 16px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px}
 label{font-size:14px;font-weight:bold}
 button{background:#0878d1;color:white;border:0;padding:14px;border-radius:9px;width:100%;font-size:16px}
-.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
-.history{padding:12px;background:#f1f5f9;border-radius:9px;margin-top:10px}
+button:disabled{opacity:.5}
+.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px}
+.item{padding:13px;background:#f1f5f9;border-radius:9px;margin:10px 0;overflow-wrap:anywhere}
+.pending{color:#b45309}
+.approved{color:#15803d}
+.rejected{color:#dc2626}
 </style>
 </head>
 <body>
-
 <header>
 <h1>💰 Withdraw Money</h1>
 <p>MJ TASK EARN Payment Center</p>
@@ -35,15 +36,14 @@ button{background:#0878d1;color:white;border:0;padding:14px;border-radius:9px;wi
 
 <div class="card">
 <div class="balance">
-<p>Available Balance</p>
-<h2>₹0.00</h2>
-<small>Demo Balance</small>
+<p>Available Wallet Balance</p>
+<h2 id="balance">Loading...</h2>
+<small>Minimum Withdraw ₹100</small>
 </div>
 </div>
 
 <div class="card">
 <h2>Withdrawal Request</h2>
-
 <form id="withdrawForm">
 <label>Payment Method</label>
 <select id="method">
@@ -51,47 +51,192 @@ button{background:#0878d1;color:white;border:0;padding:14px;border-radius:9px;wi
 </select>
 
 <label>UPI ID</label>
-<input type="text" id="upi" placeholder="example@upi" required>
+<input id="upi" type="text" placeholder="example@upi" maxlength="100" required>
 
 <label>Withdrawal Amount (₹)</label>
-<input type="number" id="amount" placeholder="Enter amount" min="1" required>
+<input id="amount" type="number" placeholder="Minimum ₹100" min="100" max="100000" step="1" required>
 
-<button type="submit">Submit Withdrawal Request</button>
+<button id="submitBtn" type="submit">Submit Withdrawal Request</button>
 </form>
 <p id="message"></p>
 </div>
 
 <div class="card">
 <h2>Withdrawal History</h2>
-<div id="history">No withdrawal requests yet.</div>
+<div id="history">Loading...</div>
 </div>
 
 <div class="notice">
-⚠️ সতর্কতা: এটি Demo Withdrawal System। এখানে কোনো টাকা পাঠানো হয় না এবং কোনো বাস্তব Withdrawal Request সংরক্ষণ হয় না। বাস্তব পেমেন্টের জন্য নিরাপদ Backend, User Balance Verification এবং Payment System তৈরি করতে হবে।
+আবেদন জমা হলে টাকা Wallet থেকে কেটে Pending অবস্থায় থাকবে। Admin Reject করলে টাকা Wallet-এ ফেরত দেওয়া হবে। Approved মানে Admin আবেদন অনুমোদন করেছেন; পেমেন্ট আলাদাভাবে সম্পন্ন করতে হবে।
 </div>
 </div>
 
-<script>
-document.getElementById("withdrawForm").addEventListener("submit",function(e){
-e.preventDefault();
+<script type="module">
+import {auth,db} from "./firebase.js";
 
-const upi=document.getElementById("upi").value.trim();
-const amount=Number(document.getElementById("amount").value);
-const message=document.getElementById("message");
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
-if(!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$/.test(upi)){
-message.textContent="সঠিক UPI ID লিখুন।";
-return;
+import {
+ doc,collection,query,where,getDocs,
+ onSnapshot,writeBatch,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+const $=id=>document.getElementById(id);
+let currentUser=null;
+let currentBalance=0;
+let busy=false;
+let unsubscribeWallet=null;
+
+function money(n){
+ return "₹"+Number(n||0).toFixed(2);
 }
 
-if(!Number.isFinite(amount)||amount<=0){
-message.textContent="সঠিক Amount লিখুন।";
-return;
+function message(t,color="red"){
+ $("message").style.color=color;
+ $("message").textContent=t;
 }
 
-message.textContent="Demo Mode: কোনো Withdrawal Request পাঠানো বা সংরক্ষণ করা হয়নি।";
+function loadHistory(uid){
+ const q=query(
+  collection(db,"withdrawals"),
+  where("userId","==",uid)
+ );
+
+ getDocs(q).then(snap=>{
+  const records=snap.docs.map(d=>({
+   id:d.id,...d.data()
+  }));
+
+  records.sort((a,b)=>
+   (b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)
+  );
+
+  const box=$("history");
+  box.replaceChildren();
+
+  if(!records.length){
+   box.textContent="এখনও কোনো Withdraw আবেদন নেই।";
+   return;
+  }
+
+  records.forEach(r=>{
+   const div=document.createElement("div");
+   div.className="item";
+
+   const title=document.createElement("b");
+   title.textContent="Amount: "+money(r.amount);
+
+   const status=document.createElement("p");
+   status.className=r.status;
+   status.textContent="Status: "+r.status.toUpperCase();
+
+   const upi=document.createElement("p");
+   upi.textContent="UPI: "+r.upi;
+
+   const date=document.createElement("p");
+   date.textContent="Date: "+(
+    r.createdAt?.toDate
+    ?r.createdAt.toDate().toLocaleString("en-IN")
+    :"Processing"
+   );
+
+   div.append(title,status,upi,date);
+   box.appendChild(div);
+  });
+ }).catch(e=>{
+  $("history").textContent="History Error: "+e.message;
+ });
+}
+
+onAuthStateChanged(auth,user=>{
+ if(!user){
+  location.href="login.html";
+  return;
+ }
+
+ currentUser=user;
+
+ if(unsubscribeWallet)unsubscribeWallet();
+
+ unsubscribeWallet=onSnapshot(
+  doc(db,"users",user.uid),
+  snap=>{
+   if(!snap.exists())return;
+   currentBalance=Number(snap.data().walletBalance||0);
+   $("balance").textContent=money(currentBalance);
+  },
+  e=>message("Wallet Error: "+e.message)
+ );
+
+ loadHistory(user.uid);
+});
+
+$("withdrawForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ if(!currentUser||busy)return;
+
+ const upi=$("upi").value.trim();
+ const amount=Number($("amount").value);
+
+ if(!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$/.test(upi)){
+  message("সঠিক UPI ID লিখুন।");
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<100||amount>100000){
+  message("Withdraw Amount ₹100 থেকে ₹1,00,000-এর মধ্যে দিন।");
+  return;
+ }
+
+ if(amount>currentBalance){
+  message("আপনার Wallet-এ পর্যাপ্ত টাকা নেই।");
+  return;
+ }
+
+ if(!confirm(money(amount)+" Withdraw আবেদন করবেন?"))return;
+
+ busy=true;
+ $("submitBtn").disabled=true;
+ message("আবেদন জমা হচ্ছে...","blue");
+
+ try{
+  const batch=writeBatch(db);
+
+  const userRef=doc(db,"users",currentUser.uid);
+  const withdrawalRef=doc(collection(db,"withdrawals"));
+
+  const newBalance=currentBalance-amount;
+
+  batch.update(userRef,{
+   walletBalance:newBalance,
+   lastWithdrawalId:withdrawalRef.id
+  });
+
+  batch.set(withdrawalRef,{
+   userId:currentUser.uid,
+   amount:amount,
+   upi:upi,
+   method:"UPI",
+   status:"pending",
+   createdAt:serverTimestamp()
+  });
+
+  await batch.commit();
+
+  $("withdrawForm").reset();
+  message("আপনার Withdraw আবেদন সফলভাবে জমা হয়েছে।","green");
+  loadHistory(currentUser.uid);
+
+ }catch(err){
+  message("আবেদন জমা হয়নি: "+err.message);
+ }finally{
+  busy=false;
+  $("submitBtn").disabled=false;
+ }
 });
 </script>
-
 </body>
 </html>
