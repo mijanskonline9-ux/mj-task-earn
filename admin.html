@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MJ TASK EARN Admin</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:15px;background:#eef4fb;font-family:Arial;color:#1e293b}
@@ -13,28 +12,27 @@ body{margin:0;padding:15px;background:#eef4fb;font-family:Arial;color:#1e293b}
 header{background:#0759a5;color:white;padding:22px;border-radius:14px}
 .card{background:white;padding:18px;margin-top:16px;border-radius:12px;box-shadow:0 3px 12px #0001}
 h1,h2{margin-top:0}
-.count{font-size:32px;font-weight:bold;color:#0878d1}
+.count{font-size:28px;font-weight:bold;color:#0878d1}
 input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin:8px 0}
-button{padding:11px 15px;border:0;border-radius:7px;background:#0878d1;color:white;font-size:14px;cursor:pointer;margin:3px}
-button:disabled{opacity:.5;cursor:not-allowed}
-.logout,.deduct{background:#dc2626}
-.add{background:#16a34a}
+button{padding:11px 15px;border:0;border-radius:7px;background:#0878d1;color:white;font-size:14px;margin:3px}
+button:disabled{opacity:.5}
+.logout,.deduct,.reject{background:#dc2626}
+.add,.approve{background:#16a34a}
 table{width:100%;border-collapse:collapse;min-width:650px;margin-top:12px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #ddd;font-size:13px}
 th{background:#eff6ff}
 .table-wrap{overflow-x:auto}
 .detail{padding:12px;background:#f8fafc;margin-top:9px;border-radius:8px;overflow-wrap:anywhere}
 .small{color:#64748b;font-size:13px}
-#message,#walletMessage{overflow-wrap:anywhere}
+#message,#walletMessage,#withdrawMessage{overflow-wrap:anywhere}
 </style>
 </head>
-
 <body>
 <div class="container">
 
 <header>
 <h1>MJ TASK EARN</h1>
-<p>Admin Control Panel - User & Wallet Management</p>
+<p>Admin Control Panel - User, Wallet & Withdraw Management</p>
 </header>
 
 <div class="card">
@@ -59,15 +57,10 @@ th{background:#eff6ff}
 <h2>Registered Users</h2>
 <div class="table-wrap">
 <table>
-<thead>
-<tr>
-<th>Name</th>
-<th>Email</th>
-<th>User ID</th>
-<th>Wallet</th>
-<th>Action</th>
-</tr>
-</thead>
+<thead><tr>
+<th>Name</th><th>Email</th><th>User ID</th>
+<th>Wallet</th><th>Action</th>
+</tr></thead>
 <tbody id="userList"></tbody>
 </table>
 </div>
@@ -75,26 +68,16 @@ th{background:#eff6ff}
 
 <div class="card">
 <h2>Wallet Management</h2>
-
 <p><b>Selected User:</b></p>
-<div id="selectedUser" class="detail">
-কোনো User নির্বাচন করা হয়নি।
-</div>
-
+<div id="selectedUser" class="detail">কোনো User নির্বাচন করা হয়নি।</div>
 <p><b>Current Wallet Balance</b></p>
 <div class="count" id="currentBalance">₹0.00</div>
-
 <label>Amount (₹)</label>
 <input id="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
-
 <label>Transaction Note</label>
 <input id="note" type="text" maxlength="200" placeholder="Reason for transaction">
-
-<div>
 <button id="addBtn" class="add" disabled>Add Money</button>
 <button id="deductBtn" class="deduct" disabled>Deduct Money</button>
-</div>
-
 <p id="walletMessage"></p>
 </div>
 
@@ -103,15 +86,10 @@ th{background:#eff6ff}
 <button id="historyBtn" disabled>Refresh History</button>
 <div class="table-wrap">
 <table>
-<thead>
-<tr>
-<th>Type</th>
-<th>Amount</th>
-<th>Balance After</th>
-<th>Note</th>
-<th>Date</th>
-</tr>
-</thead>
+<thead><tr>
+<th>Type</th><th>Amount</th><th>Balance After</th>
+<th>Note</th><th>Date</th>
+</tr></thead>
 <tbody id="historyList">
 <tr><td colspan="5">User নির্বাচন করুন।</td></tr>
 </tbody>
@@ -124,28 +102,37 @@ th{background:#eff6ff}
 <div id="userDetails">কোনো User নির্বাচন করা হয়নি।</div>
 </div>
 
+<div class="card">
+<h2>Withdraw Management</h2>
+<p class="small">Pending আবেদন Approve বা Reject করুন। Reject করলে টাকা User-এর Wallet-এ ফেরত যাবে।</p>
+<button id="refreshWithdrawBtn">Refresh Withdraw Requests</button>
+<p id="withdrawMessage">Loading...</p>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>User ID</th><th>Amount</th><th>UPI ID</th>
+<th>Date</th><th>Status</th><th>Action</th>
+</tr></thead>
+<tbody id="withdrawList"></tbody>
+</table>
+</div>
+</div>
+
 </div>
 
 <script type="module">
-
 import {auth,db} from "./firebase.js";
 
 import {
-onAuthStateChanged,
-signOut
+ onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
 import {
-collection,
-getDocsFromServer,
-doc,
-getDoc,
-runTransaction,
-serverTimestamp
+ collection,getDocs,doc,getDoc,runTransaction,
+ serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
-
 const $=id=>document.getElementById(id);
 
 let users=[];
@@ -153,372 +140,376 @@ let selectedId=null;
 let selectedUser=null;
 let adminVerified=false;
 let busy=false;
+let withdrawalBusy=false;
+
+function money(v){
+ const n=Number(v);
+ return "₹"+(Number.isFinite(n)?n:0).toFixed(2);
+}
 
 function getName(u){
-const fields=[
-u.displayName,u.displayname,u.name,
-u.fullName,u.fullname,
-u.profile?.displayName,u.profile?.name
-];
-
-for(const v of fields){
-if(typeof v==="string"&&v.trim())return v.trim();
-}
-
-for(const [k,v] of Object.entries(u)){
-const key=k.toLowerCase().replace(/[_\s-]/g,"");
-if(["displayname","fullname","name"].includes(key)
-&&typeof v==="string"&&v.trim())return v.trim();
-}
-
-return "No Name";
-}
-
-function money(value){
-const n=Number(value);
-return "₹"+(Number.isFinite(n)?n:0).toFixed(2);
-}
-
-function getWallet(u){
-const value=u.walletBalance;
-return typeof value==="number"&&Number.isFinite(value)?value:0;
+ return u.displayName||u.name||u.fullName||"No Name";
 }
 
 function getDate(v){
-try{
-if(!v)return "তথ্য পাওয়া যায়নি";
-const d=typeof v.toDate==="function"?v.toDate():
-v.seconds?new Date(v.seconds*1000):new Date(v);
-return isNaN(d.getTime())?"তথ্য পাওয়া যায়নি":d.toLocaleString("en-IN");
-}catch{
-return "তথ্য পাওয়া যায়নি";
-}
+ try{
+  if(!v)return "তথ্য পাওয়া যায়নি";
+  const d=typeof v.toDate==="function"?v.toDate():new Date(v);
+  return isNaN(d.getTime())?"তথ্য পাওয়া যায়নি":d.toLocaleString("en-IN");
+ }catch{return "তথ্য পাওয়া যায়নি";}
 }
 
 function addDetail(label,value){
-const div=document.createElement("div");
-div.className="detail";
-div.textContent=label+": "+value;
-$("userDetails").appendChild(div);
+ const div=document.createElement("div");
+ div.className="detail";
+ div.textContent=label+": "+value;
+ $("userDetails").appendChild(div);
 }
 
 function showDetails(u,id){
-$("userDetails").replaceChildren();
-addDetail("Name",getName(u));
-addDetail("Email",u.email||"No Email");
-addDetail("User ID",id);
-addDetail("Wallet Balance",money(getWallet(u)));
-addDetail("Registration Date",getDate(u.createdAt));
-addDetail("Account Status",u.status||"Not specified");
+ $("userDetails").replaceChildren();
+ addDetail("Name",getName(u));
+ addDetail("Email",u.email||"No Email");
+ addDetail("User ID",id);
+ addDetail("Wallet Balance",money(u.walletBalance));
+ addDetail("Registration Date",getDate(u.createdAt));
 }
 
 function updateWalletDisplay(){
-if(!selectedUser)return;
-$("currentBalance").textContent=money(getWallet(selectedUser));
+ if(selectedUser){
+  $("currentBalance").textContent=money(selectedUser.walletBalance);
+ }
 }
 
 function renderUsers(){
-$("userList").replaceChildren();
+ $("userList").replaceChildren();
+ const q=$("searchInput").value.trim().toLowerCase();
 
-const q=$("searchInput").value.trim().toLowerCase();
+ const filtered=users.filter(item=>
+  getName(item.data).toLowerCase().includes(q)||
+  (item.data.email||"").toLowerCase().includes(q)||
+  item.id.toLowerCase().includes(q)
+ );
 
-const filtered=users.filter(item=>{
-return getName(item.data).toLowerCase().includes(q)
-||(item.data.email||"").toLowerCase().includes(q)
-||item.id.toLowerCase().includes(q);
-});
+ filtered.forEach(item=>{
+  const tr=document.createElement("tr");
+  [getName(item.data),item.data.email||"No Email",
+   item.id,money(item.data.walletBalance)].forEach(v=>{
+   const td=document.createElement("td");
+   td.textContent=v;
+   tr.appendChild(td);
+  });
 
-filtered.forEach(item=>{
-const u=item.data;
-const tr=document.createElement("tr");
+  const td=document.createElement("td");
+  const btn=document.createElement("button");
+  btn.textContent="Select / View";
+  btn.addEventListener("click",()=>selectUser(item.id));
+  td.appendChild(btn);
+  tr.appendChild(td);
+  $("userList").appendChild(tr);
+ });
 
-[
-getName(u),
-u.email||"No Email",
-item.id,
-money(getWallet(u))
-].forEach(value=>{
-const td=document.createElement("td");
-td.textContent=value;
-tr.appendChild(td);
-});
-
-const td=document.createElement("td");
-const btn=document.createElement("button");
-btn.textContent="Select / View";
-
-btn.addEventListener("click",()=>{
-selectUser(item.id);
-});
-
-td.appendChild(btn);
-tr.appendChild(td);
-$("userList").appendChild(tr);
-});
-
-if(!filtered.length){
-const tr=document.createElement("tr");
-const td=document.createElement("td");
-td.colSpan=5;
-td.textContent="কোনো User পাওয়া যায়নি।";
-tr.appendChild(td);
-$("userList").appendChild(tr);
-}
-
-$("message").textContent=filtered.length+" জন User পাওয়া গেছে।";
+ if(!filtered.length){
+  const tr=document.createElement("tr");
+  const td=document.createElement("td");
+  td.colSpan=5;
+  td.textContent="কোনো User পাওয়া যায়নি।";
+  tr.appendChild(td);
+  $("userList").appendChild(tr);
+ }
+ $("message").textContent=filtered.length+" জন User পাওয়া গেছে।";
 }
 
 async function loadUsers(){
-if(!adminVerified)return;
+ if(!adminVerified)return;
+ $("message").textContent="Loading...";
+ try{
+  const snap=await getDocs(collection(db,"users"));
+  users=snap.docs.map(d=>({id:d.id,data:d.data()}));
+  $("totalUsers").textContent=snap.size;
+  renderUsers();
 
-$("message").textContent="Loading...";
-try{
-const snap=await getDocsFromServer(collection(db,"users"));
-
-users=snap.docs.map(d=>({
-id:d.id,
-data:d.data()
-}));
-
-$("totalUsers").textContent=snap.size;
-renderUsers();
-
-if(selectedId){
-const found=users.find(u=>u.id===selectedId);
-if(found){
-selectedUser=found.data;
-showDetails(selectedUser,selectedId);
-updateWalletDisplay();
-}
-}
-
-}catch(e){
-$("message").textContent="Error: "+e.message;
-}
+  if(selectedId){
+   const found=users.find(u=>u.id===selectedId);
+   if(found){
+    selectedUser=found.data;
+    showDetails(selectedUser,selectedId);
+    updateWalletDisplay();
+   }
+  }
+ }catch(e){
+  $("message").textContent="Error: "+e.message;
+ }
 }
 
 async function selectUser(id){
-const found=users.find(u=>u.id===id);
-if(!found)return;
+ const found=users.find(u=>u.id===id);
+ if(!found)return;
+ selectedId=id;
 
-selectedId=id;
+ try{
+  const snap=await getDoc(doc(db,"users",id));
+  if(!snap.exists())throw new Error("User not found");
+  selectedUser=snap.data();
 
-try{
-const snap=await getDoc(doc(db,"users",id));
-if(!snap.exists())throw new Error("User not found");
+  $("selectedUser").textContent=
+   getName(selectedUser)+" | "+(selectedUser.email||id);
 
-selectedUser=snap.data();
+  $("addBtn").disabled=false;
+  $("deductBtn").disabled=false;
+  $("historyBtn").disabled=false;
 
-$("selectedUser").textContent=
-getName(selectedUser)+" | "+(selectedUser.email||id);
-
-$("addBtn").disabled=false;
-$("deductBtn").disabled=false;
-$("historyBtn").disabled=false;
-
-updateWalletDisplay();
-showDetails(selectedUser,id);
-await loadHistory();
-
-$("walletMessage").textContent="User নির্বাচন সফল হয়েছে।";
-
-}catch(e){
-$("walletMessage").textContent="Error: "+e.message;
-}
+  updateWalletDisplay();
+  showDetails(selectedUser,id);
+  await loadHistory();
+  $("walletMessage").textContent="User নির্বাচন সফল হয়েছে।";
+ }catch(e){
+  $("walletMessage").textContent="Error: "+e.message;
+ }
 }
 
 async function loadHistory(){
-if(!adminVerified||!selectedId)return;
+ if(!adminVerified||!selectedId)return;
+ const tbody=$("historyList");
+ tbody.replaceChildren();
 
-const tbody=$("historyList");
-tbody.replaceChildren();
+ try{
+  const snap=await getDocs(
+   collection(db,"users",selectedId,"transactions")
+  );
+  const records=snap.docs.map(d=>d.data());
+  records.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
 
-try{
-const snap=await getDocsFromServer(
-collection(db,"users",selectedId,"transactions")
-);
+  if(!records.length){
+   const tr=document.createElement("tr");
+   const td=document.createElement("td");
+   td.colSpan=5;
+   td.textContent="এখনও কোনো Transaction নেই।";
+   tr.appendChild(td);
+   tbody.appendChild(tr);
+   return;
+  }
 
-const records=snap.docs.map(d=>d.data());
-
-records.sort((a,b)=>{
-const da=a.createdAt?.seconds||0;
-const dbb=b.createdAt?.seconds||0;
-return dbb-da;
-});
-
-if(!records.length){
-const tr=document.createElement("tr");
-const td=document.createElement("td");
-td.colSpan=5;
-td.textContent="এখনও কোনো Transaction নেই।";
-tr.appendChild(td);
-tbody.appendChild(tr);
-return;
-}
-
-records.forEach(r=>{
-const tr=document.createElement("tr");
-
-[
-r.type==="add"?"ADD":"DEDUCT",
-money(r.amount),
-money(r.balanceAfter),
-r.note||"-",
-getDate(r.createdAt)
-].forEach(value=>{
-const td=document.createElement("td");
-td.textContent=value;
-tr.appendChild(td);
-});
-
-tbody.appendChild(tr);
-});
-
-}catch(e){
-$("walletMessage").textContent="History Error: "+e.message;
-}
+  records.forEach(r=>{
+   const tr=document.createElement("tr");
+   [
+    r.type==="add"?"ADD":r.type==="deduct"?"DEDUCT":"WITHDRAW REFUND",
+    money(r.amount),money(r.balanceAfter),r.note||"-",getDate(r.createdAt)
+   ].forEach(v=>{
+    const td=document.createElement("td");
+    td.textContent=v;
+    tr.appendChild(td);
+   });
+   tbody.appendChild(tr);
+  });
+ }catch(e){
+  $("walletMessage").textContent="History Error: "+e.message;
+ }
 }
 
 async function changeWallet(type){
+ if(!adminVerified||!selectedId||!selectedUser||busy)return;
 
-if(!adminVerified||!selectedId||!selectedUser||busy)return;
+ const amount=Number($("amount").value);
+ const note=$("note").value.trim();
 
-const amount=Number($("amount").value);
-const note=$("note").value.trim();
+ if(!Number.isFinite(amount)||amount<=0){
+  $("walletMessage").textContent="সঠিক Amount লিখুন।";
+  return;
+ }
+ if(!note){
+  $("walletMessage").textContent="Transaction Note লিখুন।";
+  return;
+ }
+ if(amount>1000000){
+  $("walletMessage").textContent="একবারে সর্বোচ্চ ₹10,00,000 অনুমোদিত।";
+  return;
+ }
+ if(!confirm(type==="add"?"এই User-এর Wallet-এ "+money(amount)+" যোগ করবেন?":"এই User-এর Wallet থেকে "+money(amount)+" কমাবেন?"))return;
 
-if(!Number.isFinite(amount)||amount<=0){
-$("walletMessage").textContent="সঠিক Amount লিখুন।";
-return;
+ busy=true;
+ $("addBtn").disabled=true;
+ $("deductBtn").disabled=true;
+
+ try{
+  const userRef=doc(db,"users",selectedId);
+  const historyRef=doc(collection(db,"users",selectedId,"transactions"));
+
+  await runTransaction(db,async(tx)=>{
+   const snap=await tx.get(userRef);
+   if(!snap.exists())throw new Error("User পাওয়া যায়নি।");
+
+   const current=Number(snap.data().walletBalance||0);
+   const newBalance=type==="add"?current+amount:current-amount;
+   if(newBalance<0)throw new Error("Wallet-এ পর্যাপ্ত টাকা নেই।");
+
+   tx.update(userRef,{walletBalance:newBalance});
+   tx.set(historyRef,{
+    type,amount,balanceAfter:newBalance,note,
+    createdAt:serverTimestamp()
+   });
+  });
+
+  $("amount").value="";
+  $("note").value="";
+  await loadUsers();
+  await selectUser(selectedId);
+  $("walletMessage").textContent=type==="add"?"টাকা সফলভাবে যোগ হয়েছে।":"টাকা সফলভাবে Deduct হয়েছে।";
+ }catch(e){
+  $("walletMessage").textContent="Transaction Failed: "+e.message;
+ }finally{
+  busy=false;
+  $("addBtn").disabled=!selectedId;
+  $("deductBtn").disabled=!selectedId;
+ }
 }
 
-if(!note){
-$("walletMessage").textContent="Transaction Note লিখুন।";
-return;
+async function loadWithdrawals(){
+ if(!adminVerified)return;
+ $("withdrawMessage").textContent="Loading...";
+ $("withdrawList").replaceChildren();
+
+ try{
+  const snap=await getDocs(collection(db,"withdrawals"));
+  const records=snap.docs.map(d=>({id:d.id,...d.data()}));
+  records.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+
+  if(!records.length){
+   $("withdrawMessage").textContent="কোনো Withdraw আবেদন নেই।";
+   return;
+  }
+
+  $("withdrawMessage").textContent="মোট "+records.length+" টি আবেদন।";
+
+  records.forEach(r=>{
+   const tr=document.createElement("tr");
+
+   [r.userId||"-",money(r.amount),r.upi||"-",getDate(r.createdAt),r.status||"-"].forEach(v=>{
+    const td=document.createElement("td");
+    td.textContent=v;
+    tr.appendChild(td);
+   });
+
+   const action=document.createElement("td");
+
+   if(r.status==="pending"){
+    const approve=document.createElement("button");
+    approve.className="approve";
+    approve.textContent="Approve";
+    approve.addEventListener("click",()=>processWithdrawal(r.id,"approved"));
+
+    const reject=document.createElement("button");
+    reject.className="reject";
+    reject.textContent="Reject";
+    reject.addEventListener("click",()=>processWithdrawal(r.id,"rejected"));
+
+    action.append(approve,reject);
+   }else{
+    action.textContent="Processed";
+   }
+
+   tr.appendChild(action);
+   $("withdrawList").appendChild(tr);
+  });
+ }catch(e){
+  $("withdrawMessage").textContent="Withdraw Error: "+e.message;
+ }
 }
 
-if(amount>1000000){
-$("walletMessage").textContent="একবারে সর্বোচ্চ ₹10,00,000 অনুমোদিত।";
-return;
-}
+async function processWithdrawal(id,status){
+ if(!adminVerified||withdrawalBusy)return;
 
-if(!confirm(
-type==="add"
-?"এই User-এর Wallet-এ "+money(amount)+" যোগ করবেন?"
-:"এই User-এর Wallet থেকে "+money(amount)+" কমাবেন?"
-))return;
+ const action=status==="approved"?"Approve":"Reject";
+ if(!confirm("এই Withdraw আবেদন "+action+" করবেন?"))return;
 
-busy=true;
-$("addBtn").disabled=true;
-$("deductBtn").disabled=true;
-$("walletMessage").textContent="Transaction processing...";
+ withdrawalBusy=true;
+ $("withdrawMessage").textContent="Processing...";
 
-try{
+ try{
+  const withdrawalRef=doc(db,"withdrawals",id);
 
-const userRef=doc(db,"users",selectedId);
-const historyRef=doc(
-collection(db,"users",selectedId,"transactions")
-);
+  await runTransaction(db,async(tx)=>{
+   const wSnap=await tx.get(withdrawalRef);
+   if(!wSnap.exists())throw new Error("আবেদন পাওয়া যায়নি।");
 
-await runTransaction(db,async(transaction)=>{
+   const w=wSnap.data();
+   if(w.status!=="pending")throw new Error("এই আবেদন আগে Process করা হয়েছে।");
 
-const userSnap=await transaction.get(userRef);
+   if(status==="rejected"){
+    const userRef=doc(db,"users",w.userId);
+    const userSnap=await tx.get(userRef);
+    if(!userSnap.exists())throw new Error("User পাওয়া যায়নি।");
 
-if(!userSnap.exists()){
-throw new Error("User পাওয়া যায়নি।");
-}
+    const oldBalance=Number(userSnap.data().walletBalance||0);
+    const newBalance=oldBalance+Number(w.amount);
 
-const current=userSnap.data().walletBalance??0;
+    if(!Number.isFinite(newBalance))throw new Error("Wallet balance error");
 
-if(typeof current!=="number"||!Number.isFinite(current)||current<0){
-throw new Error("Wallet Balance সঠিক নয়।");
-}
+    const historyRef=doc(collection(db,"users",w.userId,"transactions"));
 
-const newBalance=type==="add"
-?current+amount
-:current-amount;
+    tx.update(userRef,{walletBalance:newBalance});
 
-if(newBalance<0){
-throw new Error("Wallet-এ পর্যাপ্ত টাকা নেই।");
-}
+    tx.set(historyRef,{
+     type:"add",
+     amount:Number(w.amount),
+     balanceAfter:newBalance,
+     note:"Withdraw Rejected - Refund",
+     createdAt:serverTimestamp()
+    });
+   }
 
-if(!Number.isFinite(newBalance)){
-throw new Error("Invalid balance.");
-}
+   tx.update(withdrawalRef,{
+    status:status,
+    processedAt:serverTimestamp()
+   });
+  });
 
-transaction.update(userRef,{
-walletBalance:newBalance
-});
+  $("withdrawMessage").textContent=
+   status==="approved"
+   ?"আবেদন Approved হয়েছে। এখন UPI-তে পেমেন্ট সম্পন্ন করুন।"
+   :"আবেদন Rejected হয়েছে এবং টাকা User-এর Wallet-এ ফেরত গেছে।";
 
-transaction.set(historyRef,{
-type:type,
-amount:amount,
-balanceAfter:newBalance,
-note:note,
-createdAt:serverTimestamp()
-});
+  await loadWithdrawals();
+  await loadUsers();
 
-});
+  if(selectedId)await selectUser(selectedId);
 
-$("amount").value="";
-$("note").value="";
-
-await loadUsers();
-await selectUser(selectedId);
-
-$("walletMessage").textContent=
-type==="add"
-?"টাকা সফলভাবে যোগ হয়েছে।"
-:"টাকা সফলভাবে Deduct হয়েছে।";
-
-}catch(e){
-$("walletMessage").textContent="Transaction Failed: "+e.message;
-}finally{
-busy=false;
-$("addBtn").disabled=!selectedId;
-$("deductBtn").disabled=!selectedId;
-}
+ }catch(e){
+  $("withdrawMessage").textContent="Processing Failed: "+e.message;
+ }finally{
+  withdrawalBusy=false;
+ }
 }
 
 onAuthStateChanged(auth,user=>{
+ if(!user){
+  location.href="login.html";
+  return;
+ }
 
-if(!user){
-location.href="login.html";
-return;
-}
+ if(user.uid!==ADMIN_UID){
+  adminVerified=false;
+  document.querySelector(".container").textContent="Access Denied - আপনি Admin নন।";
+  return;
+ }
 
-if(user.uid!==ADMIN_UID){
-adminVerified=false;
-document.querySelector(".container").textContent=
-"Access Denied - আপনি Admin নন।";
-return;
-}
-
-adminVerified=true;
-
-$("adminEmail").textContent=
-"Admin: "+(user.email||"Email unavailable");
-
-loadUsers();
-
+ adminVerified=true;
+ $("adminEmail").textContent="Admin: "+(user.email||"Email unavailable");
+ loadUsers();
+ loadWithdrawals();
 });
 
 $("searchInput").addEventListener("input",renderUsers);
 $("refreshBtn").addEventListener("click",loadUsers);
 $("historyBtn").addEventListener("click",loadHistory);
-
-$("addBtn").addEventListener("click",()=>{
-changeWallet("add");
-});
-
-$("deductBtn").addEventListener("click",()=>{
-changeWallet("deduct");
-});
+$("refreshWithdrawBtn").addEventListener("click",loadWithdrawals);
+$("addBtn").addEventListener("click",()=>changeWallet("add"));
+$("deductBtn").addEventListener("click",()=>changeWallet("deduct"));
 
 $("logoutBtn").addEventListener("click",async()=>{
-await signOut(auth);
-location.href="login.html";
+ await signOut(auth);
+ location.href="login.html";
 });
-
 </script>
 </body>
 </html>
