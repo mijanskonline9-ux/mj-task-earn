@@ -3,74 +3,184 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Daily Tasks - MJ TASK EARN</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
-header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:24px 18px;border-radius:0 0 22px 22px}
-header h1{margin:0}
-header p{margin-bottom:0;color:#dbeafe}
-.container{max-width:600px;margin:auto;padding:18px}
-.balance{background:#e0f2fe;padding:16px;border-radius:13px;margin-bottom:20px}
-.balance h2{margin:5px 0;color:#075985}
-.task{background:white;padding:18px;border-radius:14px;margin-bottom:14px;box-shadow:0 3px 12px #0000000c}
-.task h3{margin:0 0 9px}
-.task p{color:#64748b;font-size:14px;line-height:1.5}
+body{margin:0;background:#f1f5f9;font-family:Arial;color:#172033}
+header{background:#0759a5;color:white;padding:22px}
+main{max-width:700px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:13px;margin:15px 0;box-shadow:0 3px 12px #0001}
+button{width:100%;padding:13px;border:0;border-radius:8px;background:#0878d1;color:white;font-size:15px}
+button:disabled{opacity:.5}
+input,textarea{width:100%;padding:12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
 .reward{color:#15803d;font-weight:bold}
-button{background:#0878d1;color:white;border:0;border-radius:8px;padding:11px 18px;font-size:14px}
-button:disabled{background:#94a3b8}
-.notice{background:#fff7ed;color:#9a3412;padding:13px;border-radius:10px;font-size:13px}
-.back{text-decoration:none;color:#0878d1}
+.status{font-weight:bold}
+a{color:#0878d1}
 </style>
 </head>
 <body>
 <header>
-<h1>🎬 Daily Tasks</h1>
-<p>MJ TASK EARN - Complete Tasks</p>
+<h1>Daily Tasks</h1>
+<p>Complete tasks and earn rewards</p>
 </header>
-
-<div class="container">
-<a class="back" href="index.html">← Back to Home</a>
-
-<div class="balance">
-<p>Available Task Rewards</p>
-<h2>₹0.00</h2>
-<small>Rewards are subject to verification.</small>
+<main>
+<p><a href="index.html">← Back to Home</a></p>
+<div class="card">
+<h2>My Wallet</h2>
+<h2 id="balance">Loading...</h2>
 </div>
-
 <h2>Available Tasks</h2>
+<div id="tasks">Loading tasks...</div>
+<h2>My Task Submissions</h2>
+<div id="mySubmissions">Loading...</div>
+<p id="message"></p>
+</main>
 
-<div class="task">
-<h3>📝 Task 1: Read and Learn</h3>
-<p>Read the platform instructions and learn how the task system works.</p>
-<p class="reward">Reward: Demo task - ₹0</p>
-<button onclick="completeTask(this)">Start Task</button>
-</div>
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import {
+ collection,doc,getDoc,getDocs,setDoc,onSnapshot,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-<div class="task">
-<h3>📚 Task 2: General Knowledge</h3>
-<p>Learn something new and answer a simple knowledge question.</p>
-<p class="reward">Reward: Demo task - ₹0</p>
-<button onclick="completeTask(this)">Start Task</button>
-</div>
+const $=id=>document.getElementById(id);
+let user=null;
+let walletUnsubscribe=null;
+let taskList=[];
 
-<div class="task">
-<h3>📢 Task 3: Sponsored Activity</h3>
-<p>Sponsored tasks will appear here after an approved advertiser integration.</p>
-<p class="reward">Reward: Not available yet</p>
-<button onclick="alert('No sponsored task is available yet.')">View Task</button>
-</div>
+function el(tag,text){
+ const e=document.createElement(tag);
+ e.textContent=text;
+ return e;
+}
+function money(n){return "₹"+Number(n||0).toFixed(2);}
 
-<div class="notice">
-⚠️ সতর্কতা: এই মুহূর্তে এগুলি Demo Task। কোনো বাস্তব পেমেন্ট বা আয় চালু নেই। যাচাই করা কাজ প্রকাশ না হওয়া পর্যন্ত কোনো আয় দাবি করা যাবে না।
-</div>
+onAuthStateChanged(auth,async u=>{
+ if(!u){location.href="login.html";return;}
+ user=u;
 
-</div>
+ if(walletUnsubscribe)walletUnsubscribe();
+ walletUnsubscribe=onSnapshot(doc(db,"users",user.uid),s=>{
+  if(s.exists())$("balance").textContent=money(s.data().walletBalance);
+ });
 
-<script>
-function completeTask(button){
-alert("এটি একটি Demo Task। বাস্তব Task ও Reward চালু হলে এখানে কাজ জমা দেওয়ার ব্যবস্থা থাকবে।");
+ await loadTasks();
+ await loadMySubmissions();
+});
+
+async function loadTasks(){
+ $("tasks").textContent="Loading...";
+ try{
+  const snap=await getDocs(collection(db,"tasks"));
+  taskList=snap.docs
+   .map(d=>({id:d.id,...d.data()}))
+   .filter(t=>t.active===true);
+
+  $("tasks").replaceChildren();
+
+  if(!taskList.length){
+   $("tasks").textContent="এখনো কোনো Active Task নেই। পরে আবার দেখুন।";
+   return;
+  }
+
+  for(const t of taskList){
+   const card=document.createElement("div");
+   card.className="card";
+   card.append(el("h3",t.title||"Task"));
+   card.append(el("p",t.description||""));
+   card.append(el("p","Reward: "+money(t.reward)));
+
+   const proof=document.createElement("textarea");
+   proof.placeholder="কাজের প্রমাণ / Screenshot link / Details লিখুন";
+   proof.rows=3;
+
+   const btn=document.createElement("button");
+   btn.textContent="Submit Task";
+
+   const status=document.createElement("p");
+
+   const submissionId=t.id+"_"+user.uid;
+   const old=await getDoc(doc(db,"taskSubmissions",submissionId));
+
+   if(old.exists()){
+    status.textContent="আপনি এই Task জমা দিয়েছেন। Status: "+old.data().status;
+    status.className="status";
+    proof.disabled=true;
+    btn.disabled=true;
+   }
+
+   btn.addEventListener("click",async()=>{
+    const value=proof.value.trim();
+    if(!value){
+     status.textContent="আগে কাজের প্রমাণ লিখুন।";
+     return;
+    }
+    if(value.length>1000){
+     status.textContent="প্রমাণ 1000 অক্ষরের মধ্যে রাখুন।";
+     return;
+    }
+
+    btn.disabled=true;
+    status.textContent="জমা হচ্ছে...";
+
+    try{
+     const check=await getDoc(doc(db,"taskSubmissions",submissionId));
+     if(check.exists())throw new Error("এই Task আগে জমা দেওয়া হয়েছে।");
+
+     await setDoc(doc(db,"taskSubmissions",submissionId),{
+      userId:user.uid,
+      taskId:t.id,
+      reward:Number(t.reward),
+      proof:value,
+      status:"pending",
+      createdAt:serverTimestamp()
+     });
+
+     status.textContent="সফল! আপনার Task Pending অবস্থায় জমা হয়েছে।";
+     proof.disabled=true;
+     await loadMySubmissions();
+    }catch(e){
+     status.textContent="Error: "+e.message;
+     btn.disabled=false;
+    }
+   });
+
+   card.append(proof,btn,status);
+   $("tasks").append(card);
+  }
+ }catch(e){
+  $("tasks").textContent="Task Load Error: "+e.message;
+ }
+}
+
+async function loadMySubmissions(){
+ try{
+  const snap=await getDocs(collection(db,"taskSubmissions"));
+  const mine=snap.docs
+   .map(d=>({id:d.id,...d.data()}))
+   .filter(s=>s.userId===user.uid);
+
+  $("mySubmissions").replaceChildren();
+
+  if(!mine.length){
+   $("mySubmissions").textContent="এখনো কোনো Task জমা দেননি।";
+   return;
+  }
+
+  mine.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+
+  mine.forEach(s=>{
+   const card=document.createElement("div");
+   card.className="card";
+   card.append(el("p","Task ID: "+s.taskId));
+   card.append(el("p","Reward: "+money(s.reward)));
+   card.append(el("p","Status: "+String(s.status).toUpperCase()));
+   $("mySubmissions").append(card);
+  });
+ }catch(e){
+  $("mySubmissions").textContent="History Error: "+e.message;
+ }
 }
 </script>
 </body>
