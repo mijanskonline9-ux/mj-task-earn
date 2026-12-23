@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Task Admin - MJ TASK EARN</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#eef4fb;font-family:Arial;color:#172033}
+main{max-width:900px;margin:auto}
+.card{background:white;padding:18px;border-radius:12px;margin:15px 0;box-shadow:0 3px 12px #0001}
+input,textarea{width:100%;padding:12px;margin:8px 0 14px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}
+button{padding:12px;border:0;border-radius:8px;background:#0878d1;color:white;margin:4px}
+.approve{background:#16a34a}
+.reject{background:#dc2626}
+table{border-collapse:collapse;width:100%;min-width:650px}
+td,th{padding:11px;border-bottom:1px solid #ddd;text-align:left;font-size:13px}
+th{background:#eff6ff}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<div class="card">
+<h1>MJ TASK EARN - Task Admin</h1>
+<p id="account">Checking Admin...</p>
+<button id="logout">Logout</button>
+</div>
+
+<div class="card">
+<h2>Create New Task</h2>
+<form id="taskForm">
+<label>Task Title</label>
+<input id="title" required maxlength="100" placeholder="Task name">
+
+<label>Task Description</label>
+<textarea id="description" required maxlength="1000" rows="4" placeholder="কী কাজ করতে হবে লিখুন"></textarea>
+
+<label>Reward (₹)</label>
+<input id="reward" type="number" required min="0" max="10000" step="0.01" placeholder="Reward amount">
+
+<button type="submit" id="createBtn">Publish Task</button>
+</form>
+<p id="createMessage"></p>
+</div>
+
+<div class="card">
+<h2>All Tasks</h2>
+<button id="refreshTasks">Refresh Tasks</button>
+<div id="taskList">Loading...</div>
+</div>
+
+<div class="card">
+<h2>Task Submissions</h2>
+<button id="refreshSubmissions">Refresh Submissions</button>
+<div id="submissions">Loading...</div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import {
+ collection,addDoc,getDocs,doc,runTransaction,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
+const $=id=>document.getElementById(id);
+let admin=false;
+let processing=false;
+
+function money(n){return "₹"+Number(n||0).toFixed(2);}
+function addText(parent,tag,value){
+ const e=document.createElement(tag);
+ e.textContent=value;
+ parent.append(e);
+ return e;
+}
+
+onAuthStateChanged(auth,user=>{
+ if(!user){location.href="login.html";return;}
+
+ if(user.uid!==ADMIN_UID){
+  document.body.textContent="Access Denied";
+  return;
+ }
+
+ admin=true;
+ $("account").textContent="Admin: "+(user.email||user.uid);
+ loadTasks();
+ loadSubmissions();
+});
+
+$("logout").addEventListener("click",async()=>{
+ await signOut(auth);
+ location.href="login.html";
+});
+
+$("taskForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!admin)return;
+
+ const title=$("title").value.trim();
+ const description=$("description").value.trim();
+ const reward=Number($("reward").value);
+
+ if(!title||!description||!Number.isFinite(reward)||reward<0||reward>10000){
+  $("createMessage").textContent="সঠিক তথ্য দিন।";
+  return;
+ }
+
+ $("createBtn").disabled=true;
+ try{
+  await addDoc(collection(db,"tasks"),{
+   title,description,reward,active:true,
+   createdAt:serverTimestamp()
+  });
+
+  $("taskForm").reset();
+  $("createMessage").textContent="Task সফলভাবে Publish হয়েছে।";
+  await loadTasks();
+ }catch(err){
+  $("createMessage").textContent="Error: "+err.message;
+ }finally{
+  $("createBtn").disabled=false;
+ }
+});
+
+async function loadTasks(){
+ if(!admin)return;
+ $("taskList").textContent="Loading...";
+ try{
+  const snap=await getDocs(collection(db,"tasks"));
+  $("taskList").replaceChildren();
+
+  if(!snap.size){
+   $("taskList").textContent="কোনো Task নেই।";
+   return;
+  }
+
+  snap.docs.forEach(d=>{
+   const t=d.data();
+   const card=document.createElement("div");
+   card.className="card";
+   addText(card,"h3",t.title);
+   addText(card,"p",t.description);
+   addText(card,"p","Reward: "+money(t.reward));
+   addText(card,"p","Status: "+(t.active?"Active":"Inactive"));
+
+   const btn=document.createElement("button");
+   btn.textContent=t.active?"Deactivate Task":"Activate Task";
+   btn.addEventListener("click",async()=>{
+    try{
+     await runTransaction(db,async tx=>{
+      const ref=doc(db,"tasks",d.id);
+      const s=await tx.get(ref);
+      if(!s.exists())throw new Error("Task not found");
+      tx.update(ref,{active:!s.data().active});
+     });
+     await loadTasks();
+    }catch(e){alert(e.message);}
+   });
+   card.append(btn);
+   $("taskList").append(card);
+  });
+ }catch(e){
+  $("taskList").textContent="Error: "+e.message;
+ }
+}
+
+async function loadSubmissions(){
+ if(!admin)return;
+ $("submissions").textContent="Loading...";
+ try{
+  const snap=await getDocs(collection(db,"taskSubmissions"));
+  const records=snap.docs.map(d=>({id:d.id,...d.data()}));
+  records.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+
+  $("submissions").replaceChildren();
+
+  if(!records.length){
+   $("submissions").textContent="এখনো কোনো Submission নেই।";
+   return;
+  }
+
+  records.forEach(s=>{
+   const card=document.createElement("div");
+   card.className="card";
+   addText(card,"p","Submission ID: "+s.id);
+   addText(card,"p","User ID: "+s.userId);
+   addText(card,"p","Task ID: "+s.taskId);
+   addText(card,"p","Reward: "+money(s.reward));
+   addText(card,"p","Proof: "+s.proof);
+   addText(card,"p","Status: "+String(s.status).toUpperCase());
+
+   if(s.status==="pending"){
+    const approve=document.createElement("button");
+    approve.className="approve";
+    approve.textContent="Approve";
+    approve.addEventListener("click",()=>process(s.id,"approved"));
+
+    const reject=document.createElement("button");
+    reject.className="reject";
+    reject.textContent="Reject";
+    reject.addEventListener("click",()=>process(s.id,"rejected"));
+
+    card.append(approve,reject);
+   }
+
+   $("submissions").append(card);
+  });
+ }catch(e){
+  $("submissions").textContent="Error: "+e.message;
+ }
+}
+
+async function process(id,status){
+ if(!admin||processing)return;
+ if(!confirm(status==="approved"?"Task Approve করে Reward দেবেন?":"Task Reject করবেন?"))return;
+
+ processing=true;
+ try{
+  await runTransaction(db,async tx=>{
+   const submissionRef=doc(db,"taskSubmissions",id);
+   const s=await tx.get(submissionRef);
+   if(!s.exists())throw new Error("Submission পাওয়া যায়নি।");
+
+   const data=s.data();
+   if(data.status!=="pending")throw new Error("এই Submission আগে Process করা হয়েছে।");
+
+   let userRef=null,userSnap=null,newBalance=0,historyRef=null;
+
+   if(status==="approved"){
+    userRef=doc(db,"users",data.userId);
+    userSnap=await tx.get(userRef);
+    if(!userSnap.exists())throw new Error("User পাওয়া যায়নি।");
+
+    const reward=Number(data.reward);
+    if(!Number.isFinite(reward)||reward<0)throw new Error("Reward ভুল।");
+
+    newBalance=Number(userSnap.data().walletBalance||0)+reward;
+    historyRef=doc(collection(db,"users",data.userId,"transactions"));
+   }
+
+   if(status==="approved"){
+    tx.update(userRef,{walletBalance:newBalance});
+    tx.set(historyRef,{
+     type:"add",
+     amount:Number(data.reward),
+     balanceAfter:newBalance,
+     note:"Daily Task Reward",
+     createdAt:serverTimestamp()
+    });
+   }
+
+   tx.update(submissionRef,{
+    status,
+    processedAt:serverTimestamp()
+   });
+  });
+
+  alert(status==="approved"?"Task Approved! Reward Wallet-এ যোগ হয়েছে।":"Task Rejected হয়েছে।");
+  await loadSubmissions();
+ }catch(e){
+  alert("Error: "+e.message);
+ }finally{
+  processing=false;
+ }
+}
+
+$("refreshTasks").addEventListener("click",loadTasks);
+$("refreshSubmissions").addEventListener("click",loadSubmissions);
+</script>
+</body>
+</html>
