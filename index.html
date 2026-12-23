@@ -5,114 +5,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MJ TASK EARN</title>
-
 <style>
 *{box-sizing:border-box}
-
-body{
- margin:0;
- font-family:Arial,sans-serif;
- background:#f3f5fa;
- color:#222;
-}
-
-header{
- background:#172554;
- color:white;
- text-align:center;
- padding:25px 15px;
-}
-
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5fa;color:#222}
+header{background:#172554;color:white;text-align:center;padding:25px 15px}
 header h1{margin:0;font-size:27px}
 header p{margin:8px 0 0;color:#dbeafe}
-
-.container{
- max-width:650px;
- margin:auto;
- padding:16px;
-}
-
-.welcome,.wallet,.notice{
- background:white;
- padding:18px;
- border-radius:14px;
- margin-bottom:16px;
- box-shadow:0 2px 9px #00000010;
-}
-
+.container{max-width:650px;margin:auto;padding:16px}
+.welcome,.wallet,.notice,.history{background:white;padding:18px;border-radius:14px;margin-bottom:16px;box-shadow:0 2px 9px #00000010}
 .welcome{text-align:center}
-
-.wallet{
- text-align:center;
- background:#e0f2fe;
-}
-
-.balance{
- font-size:30px;
- font-weight:bold;
- color:#087443;
- margin:10px;
-}
-
-.main-btn{
- display:inline-block;
- border:0;
- border-radius:9px;
- padding:12px 20px;
- background:#2563eb;
- color:white;
- font-size:15px;
- text-decoration:none;
- cursor:pointer;
- margin:5px;
-}
-
-#userEmail{
- font-size:14px;
- color:#166534;
- overflow-wrap:anywhere;
- margin-bottom:12px;
-}
-
-.grid{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:12px;
-}
-
-.item{
- background:white;
- border-radius:12px;
- padding:17px 10px;
- text-align:center;
- text-decoration:none;
- color:#222;
- box-shadow:0 2px 8px #00000010;
-}
-
+.wallet{text-align:center;background:#e0f2fe}
+.balance{font-size:30px;font-weight:bold;color:#087443;margin:10px}
+.main-btn{display:inline-block;border:0;border-radius:9px;padding:12px 20px;background:#2563eb;color:white;font-size:15px;text-decoration:none;cursor:pointer;margin:5px}
+#userEmail{font-size:14px;color:#166534;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{background:white;border-radius:12px;padding:17px 10px;text-align:center;text-decoration:none;color:#222;box-shadow:0 2px 8px #00000010}
 .item .emoji{font-size:27px}
 .item h3{font-size:16px;margin:9px 0}
 .item p{font-size:13px;color:#666;margin:0}
-
-.notice{
- border-left:4px solid #f59e0b;
- font-size:14px;
- line-height:1.6;
-}
-
-footer{
- text-align:center;
- color:#777;
- padding:20px;
- font-size:13px;
-}
-
-@media(max-width:350px){
- .grid{grid-template-columns:1fr}
-}
+.notice{border-left:4px solid #f59e0b;font-size:14px;line-height:1.6}
+.history{overflow:hidden}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px;margin-top:12px}
+th,td{padding:11px;text-align:left;border-bottom:1px solid #ddd;font-size:13px}
+th{background:#eff6ff}
+.add{color:#087443;font-weight:bold}
+.deduct{color:#dc2626;font-weight:bold}
+.status{font-size:13px;color:#555;line-height:1.5}
+footer{text-align:center;color:#777;padding:20px;font-size:13px}
+@media(max-width:350px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -123,87 +46,72 @@ footer{
 <div class="container">
 
 <section class="welcome">
-
 <h2>Welcome to MJ TASK EARN 👋</h2>
 <p>আপনার অনলাইন আয়ের নতুন প্ল্যাটফর্মে স্বাগতম।</p>
 
-<div id="authArea">
-
 <p id="userEmail"></p>
 
-<a id="loginBtn" class="main-btn" href="login.html">
-Login / Register
-</a>
+<a id="loginBtn" class="main-btn" href="login.html">Login / Register</a>
+<a id="dashboardBtn" class="main-btn" href="dashboard.html" style="display:none;background:#087443">My Dashboard</a>
+<button id="logoutBtn" class="main-btn" style="display:none;background:#dc2626">Logout</button>
 
-<a id="dashboardBtn" class="main-btn"
-href="dashboard.html"
-style="display:none;background:#087443">
-My Dashboard
-</a>
-
-<button id="logoutBtn" class="main-btn"
-style="display:none;background:#dc2626">
-Logout
-</button>
-
-</div>
-
-<p id="authMessage" style="font-size:13px;color:#555"></p>
-
+<p id="authMessage" class="status">আপনার অ্যাকাউন্টে প্রবেশ করুন।</p>
 </section>
 
 <section class="wallet">
-
 <h2>My Wallet Balance</h2>
-
 <div class="balance" id="walletBalance">₹0.00</div>
-
 <p>আপনার বর্তমান ব্যালেন্স</p>
+<p id="walletMessage" class="status">Wallet দেখতে Login করুন।</p>
+</section>
 
-<p id="walletMessage" style="font-size:12px;color:#555">
-Wallet তথ্য লোড হচ্ছে...
-</p>
-
+<section class="history">
+<h2>📜 My Transaction History</h2>
+<p class="status">আপনার Wallet-এর সব লেনদেন এখানে দেখতে পারবেন।</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Amount</th>
+<th>Balance After</th>
+<th>Note</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody id="historyList">
+<tr><td colspan="5">Login করলে Transaction History দেখা যাবে।</td></tr>
+</tbody>
+</table>
+</div>
+<p id="historyMessage" class="status"></p>
 </section>
 
 <h2>Explore Earning Options</h2>
-
 <div class="grid">
 
 <a class="item" href="tasks.html">
-<div class="emoji">🎬</div>
-<h3>Daily Tasks</h3>
-<p>Complete available tasks</p>
+<div class="emoji">🎬</div><h3>Daily Tasks</h3><p>Complete available tasks</p>
 </a>
 
 <a class="item" href="survey.html">
-<div class="emoji">📋</div>
-<h3>Paid Survey</h3>
-<p>Participate in surveys</p>
+<div class="emoji">📋</div><h3>Paid Survey</h3><p>Participate in surveys</p>
 </a>
 
 <a class="item" href="quiz.html">
-<div class="emoji">🧠</div>
-<h3>Quiz</h3>
-<p>Play quiz and learn</p>
+<div class="emoji">🧠</div><h3>Quiz</h3><p>Play quiz and learn</p>
 </a>
 
 <a class="item" href="advertisement.html">
-<div class="emoji">📢</div>
-<h3>Advertisement</h3>
-<p>Available sponsored ads</p>
+<div class="emoji">📢</div><h3>Advertisement</h3><p>Available sponsored ads</p>
 </a>
 
 <a class="item" href="withdraw.html">
-<div class="emoji">💰</div>
-<h3>Withdraw</h3>
-<p>Check withdrawal options</p>
+<div class="emoji">💰</div><h3>Withdraw</h3><p>Check withdrawal options</p>
 </a>
 
 <a class="item" href="leaderboard.html">
-<div class="emoji">🏆</div>
-<h3>Leaderboard</h3>
-<p>Top earning members</p>
+<div class="emoji">🏆</div><h3>Leaderboard</h3><p>Top earning members</p>
 </a>
 
 </div>
@@ -212,117 +120,149 @@ Wallet তথ্য লোড হচ্ছে...
 <h3>Important Notice</h3>
 ⚠️ কোনো কাজের জন্য টাকা জমা দেবেন না। আয় ও পেমেন্টের নিয়ম প্রকাশিত হওয়ার পরেই কাজ শুরু করুন।
 </section>
-
 </div>
 
-<footer>
-© 2026 MJ TASK EARN
-</footer>
+<footer>© 2026 MJ TASK EARN</footer>
 
 <script type="module">
-
-import { auth, db } from "./firebase.js";
+import {auth,db} from "./firebase.js";
 
 import {
- onAuthStateChanged,
- signOut
+onAuthStateChanged,
+signOut
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
 import {
- doc,
- onSnapshot
+doc,
+collection,
+onSnapshot,
+query,
+orderBy,
+limit
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-const loginBtn=document.getElementById("loginBtn");
-const dashboardBtn=document.getElementById("dashboardBtn");
-const logoutBtn=document.getElementById("logoutBtn");
-const userEmail=document.getElementById("userEmail");
-const authMessage=document.getElementById("authMessage");
-const walletBalance=document.getElementById("walletBalance");
-const walletMessage=document.getElementById("walletMessage");
+const $=id=>document.getElementById(id);
 
-let stopWalletListener=null;
+let stopWallet=null;
+let stopHistory=null;
 
-onAuthStateChanged(auth,(user)=>{
+function money(v){
+const n=Number(v);
+return "₹"+(Number.isFinite(n)?n:0).toLocaleString("en-IN",{
+minimumFractionDigits:2,
+maximumFractionDigits:2
+});
+}
 
- if(stopWalletListener){
-  stopWalletListener();
-  stopWalletListener=null;
- }
+function getDate(v){
+try{
+if(!v)return "অপেক্ষমাণ";
+const d=typeof v.toDate==="function"?v.toDate():new Date(v);
+return isNaN(d.getTime())?"অপেক্ষমাণ":d.toLocaleString("en-IN");
+}catch(e){return "অপেক্ষমাণ";}
+}
 
- if(user){
+function showHistory(records){
+const tbody=$("historyList");
+tbody.replaceChildren();
 
-  loginBtn.style.display="none";
-  dashboardBtn.style.display="inline-block";
-  logoutBtn.style.display="inline-block";
+if(records.length===0){
+const tr=document.createElement("tr");
+const td=document.createElement("td");
+td.colSpan=5;
+td.textContent="এখনও কোনো Transaction নেই।";
+tr.appendChild(td);
+tbody.appendChild(tr);
+return;
+}
 
-  userEmail.textContent=
-  "Welcome, "+(user.displayName || user.email);
+records.forEach(r=>{
+const tr=document.createElement("tr");
 
-  authMessage.textContent=
-  "আপনি সফলভাবে লগইন করেছেন।";
+const values=[
+r.type==="add"?"ADD MONEY":"DEDUCT MONEY",
+money(r.amount),
+money(r.balanceAfter),
+r.note||"-",
+getDate(r.createdAt)
+];
 
-  walletBalance.textContent="₹0.00";
-  walletMessage.textContent="Wallet তথ্য লোড হচ্ছে...";
+values.forEach((value,i)=>{
+const td=document.createElement("td");
+td.textContent=value;
+if(i===0)td.className=r.type==="add"?"add":"deduct";
+tr.appendChild(td);
+});
 
-  const userRef=doc(db,"users",user.uid);
+tbody.appendChild(tr);
+});
+}
 
-  stopWalletListener=onSnapshot(userRef,(snapshot)=>{
+onAuthStateChanged(auth,user=>{
 
-   if(snapshot.exists()){
+if(stopWallet){stopWallet();stopWallet=null;}
+if(stopHistory){stopHistory();stopHistory=null;}
 
-    const data=snapshot.data();
-    const balance=Number(data.walletBalance || 0);
+if(user){
 
-    walletBalance.textContent="₹"+balance.toLocaleString("en-IN",{
-     minimumFractionDigits:2,
-     maximumFractionDigits:2
-    });
+$("loginBtn").style.display="none";
+$("dashboardBtn").style.display="inline-block";
+$("logoutBtn").style.display="inline-block";
+$("userEmail").textContent="Welcome, "+(user.displayName||user.email||"User");
+$("authMessage").textContent="আপনি সফলভাবে লগইন করেছেন।";
+$("walletMessage").textContent="Wallet তথ্য লোড হচ্ছে...";
+$("historyMessage").textContent="Transaction History লোড হচ্ছে...";
 
-    walletMessage.textContent="Wallet সফলভাবে আপডেট হয়েছে।";
+const userRef=doc(db,"users",user.uid);
 
-   }else{
+stopWallet=onSnapshot(userRef,snap=>{
+if(snap.exists()){
+const balance=Number(snap.data().walletBalance||0);
+$("walletBalance").textContent=money(balance);
+$("walletMessage").textContent="Wallet সফলভাবে আপডেট হয়েছে।";
+}else{
+$("walletBalance").textContent="₹0.00";
+$("walletMessage").textContent="Wallet তথ্য পাওয়া যায়নি।";
+}
+},error=>{
+$("walletMessage").textContent="Wallet Error: "+error.message;
+});
 
-    walletBalance.textContent="₹0.00";
-    walletMessage.textContent="Wallet তথ্য পাওয়া যায়নি।";
+const historyRef=collection(db,"users",user.uid,"transactions");
+const historyQuery=query(historyRef,orderBy("createdAt","desc"),limit(100));
 
-   }
+stopHistory=onSnapshot(historyQuery,snap=>{
+const records=snap.docs.map(d=>d.data());
+showHistory(records);
+$("historyMessage").textContent="মোট "+records.length+" টি লেনদেন দেখানো হচ্ছে।";
+},error=>{
+$("historyMessage").textContent="History Error: "+error.message;
+});
 
-  },(error)=>{
+}else{
 
-   walletMessage.textContent="Wallet Error: "+error.message;
+$("loginBtn").style.display="inline-block";
+$("dashboardBtn").style.display="none";
+$("logoutBtn").style.display="none";
+$("userEmail").textContent="";
+$("authMessage").textContent="আপনার অ্যাকাউন্টে প্রবেশ করুন।";
+$("walletBalance").textContent="₹0.00";
+$("walletMessage").textContent="Wallet দেখতে Login করুন।";
 
-  });
-
- }else{
-
-  loginBtn.style.display="inline-block";
-  dashboardBtn.style.display="none";
-  logoutBtn.style.display="none";
-
-  userEmail.textContent="";
-  authMessage.textContent="আপনার অ্যাকাউন্টে প্রবেশ করুন।";
-
-  walletBalance.textContent="₹0.00";
-  walletMessage.textContent="Wallet দেখতে Login করুন।";
-
- }
+showHistory([]);
+$("historyMessage").textContent="Transaction History দেখতে Login করুন।";
+}
 
 });
 
-logoutBtn.addEventListener("click",async()=>{
-
- try{
-  await signOut(auth);
-  window.location.href="index.html";
-
- }catch(error){
-  alert("Logout Error: "+error.message);
- }
-
+$("logoutBtn").addEventListener("click",async()=>{
+try{
+await signOut(auth);
+location.href="index.html";
+}catch(e){
+alert("Logout Error: "+e.message);
+}
 });
-
 </script>
-
 </body>
 </html>
