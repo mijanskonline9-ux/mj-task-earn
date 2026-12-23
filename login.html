@@ -13,6 +13,7 @@ h1{text-align:center;color:#0759a5}
 p{text-align:center;color:#64748b}
 input{width:100%;padding:14px;margin:9px 0;border:1px solid #d1d5db;border-radius:9px;font-size:15px}
 button{width:100%;padding:14px;background:#0878d1;color:white;border:0;border-radius:9px;font-size:16px;margin-top:12px;cursor:pointer}
+button:disabled{opacity:.6}
 .switch{text-align:center;margin-top:20px;color:#0878d1;cursor:pointer}
 .home{text-align:center;margin-top:20px}
 a{color:#0878d1;text-decoration:none}
@@ -57,11 +58,14 @@ import {
 
 import {
  doc,
+ getDoc,
  setDoc,
  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 const msg=document.getElementById("message");
+const registerBtn=document.getElementById("registerBtn");
+const loginBtn=document.getElementById("loginBtn");
 
 document.getElementById("registerSwitch").onclick=()=>{
  document.getElementById("login").style.display="none";
@@ -75,7 +79,27 @@ document.getElementById("loginSwitch").onclick=()=>{
  msg.textContent="";
 };
 
-document.getElementById("registerBtn").onclick=async()=>{
+async function createUserDocument(user,name=""){
+
+ const userRef=doc(db,"users",user.uid);
+ const snapshot=await getDoc(userRef);
+
+ if(!snapshot.exists()){
+
+  await setDoc(userRef,{
+   uid:user.uid,
+   email:user.email,
+   displayName:name || user.displayName || user.email.split("@")[0],
+   createdAt:serverTimestamp(),
+   walletBalance:0
+  });
+
+ }
+
+}
+
+registerBtn.onclick=async()=>{
+
  const name=document.getElementById("regname").value.trim();
  const email=document.getElementById("regemail").value.trim();
  const pass=document.getElementById("regpass").value;
@@ -91,29 +115,31 @@ document.getElementById("registerBtn").onclick=async()=>{
  }
 
  try{
+
+  registerBtn.disabled=true;
   msg.textContent="Account তৈরি হচ্ছে...";
 
   const result=await createUserWithEmailAndPassword(auth,email,pass);
 
   await updateProfile(result.user,{displayName:name});
 
-  await setDoc(doc(db,"users",result.user.uid),{
-   uid:result.user.uid,
-   email:result.user.email,
-   displayName:name,
-   createdAt:serverTimestamp()
-  });
+  await createUserDocument(result.user,name);
 
   msg.textContent="Registration সফল হয়েছে!";
-
   window.location.href="index.html";
 
  }catch(e){
+
   msg.textContent="Registration Error: "+e.message;
+
+ }finally{
+  registerBtn.disabled=false;
  }
+
 };
 
-document.getElementById("loginBtn").onclick=async()=>{
+loginBtn.onclick=async()=>{
+
  const email=document.getElementById("email").value.trim();
  const pass=document.getElementById("password").value;
 
@@ -123,17 +149,27 @@ document.getElementById("loginBtn").onclick=async()=>{
  }
 
  try{
+
+  loginBtn.disabled=true;
   msg.textContent="Login হচ্ছে...";
 
-  await signInWithEmailAndPassword(auth,email,pass);
+  const result=await signInWithEmailAndPassword(auth,email,pass);
 
+  await createUserDocument(result.user);
+
+  msg.textContent="Login সফল হয়েছে!";
   window.location.href="index.html";
 
  }catch(e){
-  msg.textContent="Login Error: "+e.message;
- }
-};
-</script>
 
+  msg.textContent="Login Error: "+e.message;
+
+ }finally{
+  loginBtn.disabled=false;
+ }
+
+};
+
+</script>
 </body>
 </html>
