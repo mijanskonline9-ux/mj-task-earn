@@ -4,265 +4,234 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MJ TASK EARN - Survey Admin</title>
+<title>MJ TASK EARN - Paid Survey</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:15px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
-.container{max-width:950px;margin:auto}
+body{margin:0;padding:16px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+.container{max-width:750px;margin:auto}
 header{background:#123b70;color:white;padding:22px;border-radius:15px;margin-bottom:18px}
+header h2{margin:0 0 8px}
 .card{background:white;padding:18px;border-radius:14px;margin-bottom:15px;box-shadow:0 3px 12px #0000000d}
-input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:7px 0 14px;font-size:15px}
-textarea{min-height:90px}
-button{border:0;border-radius:8px;padding:11px 15px;color:white;font-weight:bold;font-size:14px;margin:4px;cursor:pointer}
-.primary{background:#1765c1}
-.approve{background:#15803d}
-.reject{background:#dc2626}
-.small{color:#64748b;font-size:13px}
-.error{color:#dc2626}
+h3{margin-top:0}
+button{border:0;border-radius:9px;padding:12px 17px;background:#1765c1;color:white;font-weight:bold;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}
+.option{display:block;background:#f1f5f9;padding:12px;border-radius:9px;margin:9px 0}
+.muted{color:#64748b;font-size:14px}
+.status{font-weight:bold;color:#b45309}
 .success{color:#15803d}
+.error{color:#dc2626}
+a{color:#1765c1}
 </style>
 </head>
 <body>
 <div class="container">
 <header>
-<h2>MJ TASK EARN Admin</h2>
-<p>Paid Survey Management</p>
+<h2>MJ TASK EARN</h2>
+<div>Paid Survey</div>
 </header>
 
+<div class="card">
+<strong>Your Wallet Balance</strong>
+<div id="wallet" style="font-size:25px;font-weight:bold;margin-top:8px">লোড হচ্ছে...</div>
+<p class="muted" id="userInfo"></p>
+</div>
+
 <div id="message"></div>
+<h3>Available Surveys</h3>
+<div id="surveys">Survey লোড হচ্ছে...</div>
 
-<div class="card">
-<h3>Create New Survey</h3>
+<h3>My Survey History</h3>
+<div id="history">লোড হচ্ছে...</div>
 
-<label>Survey Title</label>
-<input id="title" placeholder="যেমন: Online Shopping Survey">
-
-<label>Survey Question</label>
-<textarea id="question" placeholder="আপনার প্রশ্ন লিখুন"></textarea>
-
-<label>Options (প্রতিটি Option নতুন লাইনে লিখুন)</label>
-<textarea id="options" placeholder="Option 1&#10;Option 2&#10;Option 3"></textarea>
-
-<label>Reward (₹)</label>
-<input id="reward" type="number" min="0" step="0.01" placeholder="যেমন 5">
-
-<button class="primary" id="publishBtn">Publish Survey</button>
-</div>
-
-<div class="card">
-<h3>Published Surveys</h3>
-<div id="surveyList">লোড হচ্ছে...</div>
-</div>
-
-<div class="card">
-<h3>Survey Submissions</h3>
-<button class="primary" id="refreshBtn">Refresh Submissions</button>
-<div id="submissionList">লোড হচ্ছে...</div>
-</div>
-
-<p><a href="index.html">Dashboard</a></p>
+<p><a href="index.html">← Dashboard-এ ফিরে যান</a></p>
 </div>
 
 <script type="module">
 import {auth,db} from "./firebase.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+import {onAuthStateChanged}
+from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
 import {
- collection,doc,getDocs,query,orderBy,
- addDoc,updateDoc,serverTimestamp,runTransaction
+collection,doc,getDoc,getDocs,query,where,setDoc,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
+let currentUser=null;
+let surveyList=[];
+
 const $=id=>document.getElementById(id);
+
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
 
-let allowed=false;
-
-function message(msg,type="error"){
- $("message").innerHTML=`<div class="card ${type}">${esc(msg)}</div>`;
+function showMessage(msg,type="error"){
+$("message").innerHTML=`<div class="card ${type}">${esc(msg)}</div>`;
 }
 
-async function createSurvey(){
- const title=$("title").value.trim();
- const question=$("question").value.trim();
- const options=$("options").value.split("\n").map(x=>x.trim()).filter(Boolean);
- const reward=Number($("reward").value);
-
- if(!title||!question||options.length<2||!Number.isFinite(reward)||reward<0){
-   message("Title, Question, কমপক্ষে ২টি Option এবং সঠিক Reward দিন।");
-   return;
- }
-
- const btn=$("publishBtn");
- btn.disabled=true;
- btn.textContent="Publishing...";
-
- try{
-   await addDoc(collection(db,"surveys"),{
-     title,
-     question,
-     options,
-     reward,
-     active:true,
-     createdAt:serverTimestamp()
-   });
-
-   $("title").value="";
-   $("question").value="";
-   $("options").value="";
-   $("reward").value="";
-   message("Survey সফলভাবে Publish হয়েছে।","success");
-   await loadSurveys();
- }catch(e){
-   message("Publish হয়নি: "+e.message);
- }finally{
-   btn.disabled=false;
-   btn.textContent="Publish Survey";
- }
+async function loadWallet(){
+const snap=await getDoc(doc(db,"users",currentUser.uid));
+if(snap.exists()){
+$("wallet").textContent="₹"+Number(snap.data().walletBalance||0).toFixed(2);
+}else{
+$("wallet").textContent="₹0.00";
+}
 }
 
 async function loadSurveys(){
- $("surveyList").textContent="লোড হচ্ছে...";
- try{
-   const snap=await getDocs(collection(db,"surveys"));
-   if(snap.empty){
-     $("surveyList").textContent="এখনও কোনো Survey তৈরি হয়নি।";
-     return;
-   }
-   $("surveyList").innerHTML=snap.docs.map(d=>{
-     const s=d.data();
-     return `<div class="card">
-       <strong>${esc(s.title)}</strong>
-       <p>${esc(s.question)}</p>
-       <p>Reward: ₹${Number(s.reward||0).toFixed(2)}</p>
-       <p>Status: ${s.active?"Active":"Inactive"}</p>
-       <button class="primary" data-toggle="${esc(d.id)}" data-active="${s.active}">
-         ${s.active?"Deactivate":"Activate"}
-       </button>
-     </div>`;
-   }).join("");
+$("surveys").textContent="লোড হচ্ছে...";
+try{
+const q=query(collection(db,"surveys"),where("active","==",true));
+const snap=await getDocs(q);
 
-   document.querySelectorAll("[data-toggle]").forEach(btn=>{
-     btn.addEventListener("click",async()=>{
-       try{
-         await updateDoc(doc(db,"surveys",btn.dataset.toggle),{
-           active:btn.dataset.active!=="true"
-         });
-         await loadSurveys();
-         message("Survey Status পরিবর্তন হয়েছে।","success");
-       }catch(e){message(e.message);}
-     });
-   });
- }catch(e){
-   $("surveyList").textContent="Error: "+e.message;
- }
+surveyList=snap.docs.map(d=>({id:d.id,...d.data()}));
+await renderSurveys();
+
+}catch(e){
+$("surveys").innerHTML='<div class="card error">Survey লোড হয়নি: '+esc(e.message)+'</div>';
+}
 }
 
-async function loadSubmissions(){
- $("submissionList").textContent="লোড হচ্ছে...";
- try{
-   const snap=await getDocs(collection(db,"surveySubmissions"));
-   if(snap.empty){
-     $("submissionList").textContent="এখনও কোনো Submission নেই।";
-     return;
-   }
+async function loadHistory(){
+$("history").textContent="লোড হচ্ছে...";
+try{
+const q=query(
+collection(db,"surveySubmissions"),
+where("userId","==",currentUser.uid)
+);
 
-   $("submissionList").innerHTML=snap.docs.map(d=>{
-     const s=d.data();
-     const pending=s.status==="pending";
-     return `<div class="card">
-       <strong>Survey ID:</strong> ${esc(s.surveyId)}
-       <p><strong>User ID:</strong> ${esc(s.userId)}</p>
-       <p><strong>Answer:</strong> ${esc(s.answer)}</p>
-       <p><strong>Reward:</strong> ₹${Number(s.reward||0).toFixed(2)}</p>
-       <p><strong>Status:</strong> ${esc(s.status)}</p>
-       ${pending?`
-         <button class="approve" data-approve="${esc(d.id)}">Approve</button>
-         <button class="reject" data-reject="${esc(d.id)}">Reject</button>
-       `:""}
-     </div>`;
-   }).join("");
+const snap=await getDocs(q);
 
-   document.querySelectorAll("[data-approve]").forEach(btn=>{
-     btn.addEventListener("click",()=>processSubmission(btn.dataset.approve,"approved",btn));
-   });
-   document.querySelectorAll("[data-reject]").forEach(btn=>{
-     btn.addEventListener("click",()=>processSubmission(btn.dataset.reject,"rejected",btn));
-   });
-
- }catch(e){
-   $("submissionList").textContent="Error: "+e.message;
- }
+if(snap.empty){
+$("history").innerHTML='<div class="card muted">এখনও কোনো Survey Submit করেননি।</div>';
+return;
 }
 
-async function processSubmission(id,status,button){
- if(!confirm(status==="approved"?"এই Survey Approve করে Reward যোগ করবেন?":"এই Survey Reject করবেন?"))return;
+$("history").innerHTML=snap.docs.map(d=>{
+const x=d.data();
+return `<div class="card">
+<strong>${esc(x.surveyTitle||"Paid Survey")}</strong>
+<p>আপনার উত্তর: ${esc(x.answer)}</p>
+<p>Reward: ₹${Number(x.reward||0).toFixed(2)}</p>
+<p class="status">Status: ${esc(x.status)}</p>
+</div>`;
+}).join("");
 
- button.disabled=true;
- try{
-   const submissionRef=doc(db,"surveySubmissions",id);
-
-   await runTransaction(db,async(tx)=>{
-     const subSnap=await tx.get(submissionRef);
-     if(!subSnap.exists())throw new Error("Submission পাওয়া যায়নি।");
-
-     const sub=subSnap.data();
-     if(sub.status!=="pending")throw new Error("এটি ইতিমধ্যে Process করা হয়েছে।");
-
-     if(status==="approved"){
-       const userRef=doc(db,"users",sub.userId);
-       const userSnap=await tx.get(userRef);
-       if(!userSnap.exists())throw new Error("User পাওয়া যায়নি।");
-
-       const oldBalance=Number(userSnap.data().walletBalance||0);
-       const reward=Number(sub.reward);
-
-       if(!Number.isFinite(reward)||reward<0)throw new Error("Reward সঠিক নয়।");
-
-       const newBalance=oldBalance+reward;
-       const transactionRef=doc(collection(db,"users",sub.userId,"transactions"));
-
-       tx.update(userRef,{walletBalance:newBalance});
-
-       tx.set(transactionRef,{
-         type:"add",
-         amount:reward,
-         balanceAfter:newBalance,
-         note:"Paid Survey Reward",
-         createdAt:serverTimestamp()
-       });
-     }
-
-     tx.update(submissionRef,{
-       status,
-       processedAt:serverTimestamp()
-     });
-   });
-
-   message(status==="approved"?"Approved! User-এর Wallet-এ Reward যোগ হয়েছে।":"Survey Reject হয়েছে।","success");
-   await loadSubmissions();
- }catch(e){
-   message("কাজটি সম্পন্ন হয়নি: "+e.message);
-   button.disabled=false;
- }
+}catch(e){
+$("history").innerHTML='<div class="card error">History লোড হয়নি: '+esc(e.message)+'</div>';
+}
 }
 
-$("publishBtn").addEventListener("click",createSurvey);
-$("refreshBtn").addEventListener("click",loadSubmissions);
+async function renderSurveys(){
+
+if(!surveyList.length){
+$("surveys").innerHTML='<div class="card muted">এখন কোনো Active Survey নেই।</div>';
+return;
+}
+
+const q=query(
+collection(db,"surveySubmissions"),
+where("userId","==",currentUser.uid)
+);
+
+const submitted=await getDocs(q);
+const done=new Set(submitted.docs.map(d=>d.data().surveyId));
+
+$("surveys").innerHTML=surveyList.map(s=>{
+const options=Array.isArray(s.options)?s.options:[];
+const already=done.has(s.id);
+
+return `<div class="card">
+<h3>${esc(s.title)}</h3>
+<p>${esc(s.question)}</p>
+<p><strong>Reward: ₹${Number(s.reward||0).toFixed(2)}</strong></p>
+
+${already
+? '<p class="success">আপনি এই Survey ইতিমধ্যে Submit করেছেন।</p>'
+: `<form data-survey="${esc(s.id)}">
+${options.map(o=>`
+<label class="option">
+<input type="radio" name="answer" value="${esc(o)}" required>
+${esc(o)}
+</label>`).join("")}
+<button type="submit">Submit Survey</button>
+</form>`
+}
+</div>`;
+}).join("");
+
+document.querySelectorAll("form[data-survey]").forEach(form=>{
+form.addEventListener("submit",submitSurvey);
+});
+}
+
+async function submitSurvey(event){
+
+event.preventDefault();
+
+const form=event.currentTarget;
+const surveyId=form.dataset.survey;
+const survey=surveyList.find(s=>s.id===surveyId);
+const answer=new FormData(form).get("answer");
+
+if(!survey||!answer)return;
+
+const button=form.querySelector("button");
+button.disabled=true;
+button.textContent="Submitting...";
+
+try{
+
+const submissionId=surveyId+"_"+currentUser.uid;
+const submissionRef=doc(db,"surveySubmissions",submissionId);
+
+const existing=await getDoc(submissionRef);
+
+if(existing.exists()){
+showMessage("আপনি এই Survey আগেই Submit করেছেন।");
+await loadSurveys();
+return;
+}
+
+await setDoc(submissionRef,{
+userId:currentUser.uid,
+surveyId:surveyId,
+reward:Number(survey.reward),
+answer:String(answer),
+status:"pending",
+createdAt:serverTimestamp()
+});
+
+showMessage("Survey সফলভাবে Submit হয়েছে। এখন Pending অবস্থায় আছে।","success");
+
+await loadSurveys();
+await loadHistory();
+
+}catch(e){
+showMessage("Submit হয়নি: "+e.message);
+button.disabled=false;
+button.textContent="Submit Survey";
+}
+}
 
 onAuthStateChanged(auth,async user=>{
- if(!user){
-   location.href="login.html";
-   return;
- }
- if(user.uid!==ADMIN_UID){
-   document.body.innerHTML="<h2 style='padding:20px;color:red'>Access Denied - Admin Only</h2>";
-   return;
- }
- allowed=true;
- await loadSurveys();
- await loadSubmissions();
+
+if(!user){
+location.href="login.html";
+return;
+}
+
+currentUser=user;
+$("userInfo").textContent=user.email||"";
+
+try{
+await loadWallet();
+await loadSurveys();
+await loadHistory();
+}catch(e){
+showMessage(e.message);
+}
+
 });
 </script>
 </body>
