@@ -3,96 +3,267 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Paid Survey - MJ TASK EARN</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MJ TASK EARN - Survey Admin</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
-header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
-header h1{margin:0}
-header p{color:#dbeafe}
-.container{max-width:600px;margin:auto;padding:18px}
-.back{color:#0878d1;text-decoration:none}
-.card{background:white;padding:19px;border-radius:14px;margin:17px 0;box-shadow:0 3px 12px #0000000c}
-.card h3{margin-top:0}
-.card p{font-size:14px;color:#64748b;line-height:1.5}
-.reward{color:#15803d;font-weight:bold}
-button{background:#0878d1;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px}
-.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
+body{margin:0;padding:15px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+.container{max-width:950px;margin:auto}
+header{background:#123b70;color:white;padding:22px;border-radius:15px;margin-bottom:18px}
+.card{background:white;padding:18px;border-radius:14px;margin-bottom:15px;box-shadow:0 3px 12px #0000000d}
+input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:7px 0 14px;font-size:15px}
+textarea{min-height:90px}
+button{border:0;border-radius:8px;padding:11px 15px;color:white;font-weight:bold;font-size:14px;margin:4px;cursor:pointer}
+.primary{background:#1765c1}
+.approve{background:#15803d}
+.reject{background:#dc2626}
+.small{color:#64748b;font-size:13px}
+.error{color:#dc2626}
+.success{color:#15803d}
 </style>
 </head>
 <body>
-
+<div class="container">
 <header>
-<h1>📋 Paid Survey</h1>
-<p>Share Your Opinion - MJ TASK EARN</p>
+<h2>MJ TASK EARN Admin</h2>
+<p>Paid Survey Management</p>
 </header>
 
-<div class="container">
-<a class="back" href="index.html">← Back to Home</a>
+<div id="message"></div>
 
 <div class="card">
-<h3>Welcome to Paid Survey</h3>
-<p>আপনার মতামত শেয়ার করে Survey-তে অংশগ্রহণ করুন।</p>
-</div>
+<h3>Create New Survey</h3>
 
-<div class="card">
-<h3>📊 Survey 1: General Feedback</h3>
-<p>একটি অনলাইন প্ল্যাটফর্ম সম্পর্কে আপনার মতামত দিন।</p>
-<p class="reward">Reward: Demo - ₹0</p>
-<button onclick="startSurvey(1)">Start Survey</button>
-</div>
+<label>Survey Title</label>
+<input id="title" placeholder="যেমন: Online Shopping Survey">
 
-<div class="card">
-<h3>🛍️ Survey 2: Shopping Habits</h3>
-<p>আপনার কেনাকাটার অভ্যাস সম্পর্কে কয়েকটি প্রশ্ন।</p>
-<p class="reward">Reward: Demo - ₹0</p>
-<button onclick="startSurvey(2)">Start Survey</button>
+<label>Survey Question</label>
+<textarea id="question" placeholder="আপনার প্রশ্ন লিখুন"></textarea>
+
+<label>Options (প্রতিটি Option নতুন লাইনে লিখুন)</label>
+<textarea id="options" placeholder="Option 1&#10;Option 2&#10;Option 3"></textarea>
+
+<label>Reward (₹)</label>
+<input id="reward" type="number" min="0" step="0.01" placeholder="যেমন 5">
+
+<button class="primary" id="publishBtn">Publish Survey</button>
 </div>
 
 <div class="card">
-<h3>📱 Survey 3: Technology</h3>
-<p>প্রযুক্তি ও মোবাইল ব্যবহার সম্পর্কে আপনার মতামত দিন।</p>
-<p class="reward">Reward: Not available yet</p>
-<button onclick="alert('এই Survey এখনো চালু হয়নি।')">View Survey</button>
+<h3>Published Surveys</h3>
+<div id="surveyList">লোড হচ্ছে...</div>
 </div>
 
-<div id="surveyBox" class="card" style="display:none">
-<h3>Survey Questions</h3>
-<p id="question"></p>
-<textarea id="answer" placeholder="আপনার উত্তর লিখুন" style="width:100%;height:100px;padding:12px;border:1px solid #ddd;border-radius:8px"></textarea>
-<br><br>
-<button onclick="submitSurvey()">Submit Answer</button>
+<div class="card">
+<h3>Survey Submissions</h3>
+<button class="primary" id="refreshBtn">Refresh Submissions</button>
+<div id="submissionList">লোড হচ্ছে...</div>
 </div>
 
-<div class="notice">
-⚠️ গুরুত্বপূর্ণ: বর্তমানে এগুলি Demo Survey। বাস্তব Survey Provider যুক্ত না হওয়া পর্যন্ত কোনো অর্থ প্রদান বা আয়ের নিশ্চয়তা নেই।
-</div>
+<p><a href="index.html">Dashboard</a></p>
 </div>
 
-<script>
-let currentSurvey=0;
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import {
+ collection,doc,getDocs,query,orderBy,
+ addDoc,updateDoc,serverTimestamp,runTransaction
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-function startSurvey(id){
-currentSurvey=id;
-document.getElementById("surveyBox").style.display="block";
-document.getElementById("question").textContent=
-id===1?"আপনার মতে একটি ভালো অনলাইন প্ল্যাটফর্মে কী থাকা উচিত?":
-"অনলাইন কেনাকাটা করার সময় আপনি কোন বিষয়টি বেশি গুরুত্ব দেন?";
-document.getElementById("answer").value="";
-document.getElementById("surveyBox").scrollIntoView({behavior:"smooth"});
+const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+let allowed=false;
+
+function message(msg,type="error"){
+ $("message").innerHTML=`<div class="card ${type}">${esc(msg)}</div>`;
 }
 
-function submitSurvey(){
-let answer=document.getElementById("answer").value.trim();
-if(!answer){
-alert("দয়া করে আপনার উত্তর লিখুন।");
-return;
+async function createSurvey(){
+ const title=$("title").value.trim();
+ const question=$("question").value.trim();
+ const options=$("options").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ const reward=Number($("reward").value);
+
+ if(!title||!question||options.length<2||!Number.isFinite(reward)||reward<0){
+   message("Title, Question, কমপক্ষে ২টি Option এবং সঠিক Reward দিন।");
+   return;
+ }
+
+ const btn=$("publishBtn");
+ btn.disabled=true;
+ btn.textContent="Publishing...";
+
+ try{
+   await addDoc(collection(db,"surveys"),{
+     title,
+     question,
+     options,
+     reward,
+     active:true,
+     createdAt:serverTimestamp()
+   });
+
+   $("title").value="";
+   $("question").value="";
+   $("options").value="";
+   $("reward").value="";
+   message("Survey সফলভাবে Publish হয়েছে।","success");
+   await loadSurveys();
+ }catch(e){
+   message("Publish হয়নি: "+e.message);
+ }finally{
+   btn.disabled=false;
+   btn.textContent="Publish Survey";
+ }
 }
-alert("আপনার Demo Answer গ্রহণ করা হয়েছে। এটি সংরক্ষিত বা পেমেন্টের জন্য জমা হয়নি।");
-document.getElementById("answer").value="";
-document.getElementById("surveyBox").style.display="none";
+
+async function loadSurveys(){
+ $("surveyList").textContent="লোড হচ্ছে...";
+ try{
+   const snap=await getDocs(collection(db,"surveys"));
+   if(snap.empty){
+     $("surveyList").textContent="এখনও কোনো Survey তৈরি হয়নি।";
+     return;
+   }
+   $("surveyList").innerHTML=snap.docs.map(d=>{
+     const s=d.data();
+     return `<div class="card">
+       <strong>${esc(s.title)}</strong>
+       <p>${esc(s.question)}</p>
+       <p>Reward: ₹${Number(s.reward||0).toFixed(2)}</p>
+       <p>Status: ${s.active?"Active":"Inactive"}</p>
+       <button class="primary" data-toggle="${esc(d.id)}" data-active="${s.active}">
+         ${s.active?"Deactivate":"Activate"}
+       </button>
+     </div>`;
+   }).join("");
+
+   document.querySelectorAll("[data-toggle]").forEach(btn=>{
+     btn.addEventListener("click",async()=>{
+       try{
+         await updateDoc(doc(db,"surveys",btn.dataset.toggle),{
+           active:btn.dataset.active!=="true"
+         });
+         await loadSurveys();
+         message("Survey Status পরিবর্তন হয়েছে।","success");
+       }catch(e){message(e.message);}
+     });
+   });
+ }catch(e){
+   $("surveyList").textContent="Error: "+e.message;
+ }
 }
+
+async function loadSubmissions(){
+ $("submissionList").textContent="লোড হচ্ছে...";
+ try{
+   const snap=await getDocs(collection(db,"surveySubmissions"));
+   if(snap.empty){
+     $("submissionList").textContent="এখনও কোনো Submission নেই।";
+     return;
+   }
+
+   $("submissionList").innerHTML=snap.docs.map(d=>{
+     const s=d.data();
+     const pending=s.status==="pending";
+     return `<div class="card">
+       <strong>Survey ID:</strong> ${esc(s.surveyId)}
+       <p><strong>User ID:</strong> ${esc(s.userId)}</p>
+       <p><strong>Answer:</strong> ${esc(s.answer)}</p>
+       <p><strong>Reward:</strong> ₹${Number(s.reward||0).toFixed(2)}</p>
+       <p><strong>Status:</strong> ${esc(s.status)}</p>
+       ${pending?`
+         <button class="approve" data-approve="${esc(d.id)}">Approve</button>
+         <button class="reject" data-reject="${esc(d.id)}">Reject</button>
+       `:""}
+     </div>`;
+   }).join("");
+
+   document.querySelectorAll("[data-approve]").forEach(btn=>{
+     btn.addEventListener("click",()=>processSubmission(btn.dataset.approve,"approved",btn));
+   });
+   document.querySelectorAll("[data-reject]").forEach(btn=>{
+     btn.addEventListener("click",()=>processSubmission(btn.dataset.reject,"rejected",btn));
+   });
+
+ }catch(e){
+   $("submissionList").textContent="Error: "+e.message;
+ }
+}
+
+async function processSubmission(id,status,button){
+ if(!confirm(status==="approved"?"এই Survey Approve করে Reward যোগ করবেন?":"এই Survey Reject করবেন?"))return;
+
+ button.disabled=true;
+ try{
+   const submissionRef=doc(db,"surveySubmissions",id);
+
+   await runTransaction(db,async(tx)=>{
+     const subSnap=await tx.get(submissionRef);
+     if(!subSnap.exists())throw new Error("Submission পাওয়া যায়নি।");
+
+     const sub=subSnap.data();
+     if(sub.status!=="pending")throw new Error("এটি ইতিমধ্যে Process করা হয়েছে।");
+
+     if(status==="approved"){
+       const userRef=doc(db,"users",sub.userId);
+       const userSnap=await tx.get(userRef);
+       if(!userSnap.exists())throw new Error("User পাওয়া যায়নি।");
+
+       const oldBalance=Number(userSnap.data().walletBalance||0);
+       const reward=Number(sub.reward);
+
+       if(!Number.isFinite(reward)||reward<0)throw new Error("Reward সঠিক নয়।");
+
+       const newBalance=oldBalance+reward;
+       const transactionRef=doc(collection(db,"users",sub.userId,"transactions"));
+
+       tx.update(userRef,{walletBalance:newBalance});
+
+       tx.set(transactionRef,{
+         type:"add",
+         amount:reward,
+         balanceAfter:newBalance,
+         note:"Paid Survey Reward",
+         createdAt:serverTimestamp()
+       });
+     }
+
+     tx.update(submissionRef,{
+       status,
+       processedAt:serverTimestamp()
+     });
+   });
+
+   message(status==="approved"?"Approved! User-এর Wallet-এ Reward যোগ হয়েছে।":"Survey Reject হয়েছে।","success");
+   await loadSubmissions();
+ }catch(e){
+   message("কাজটি সম্পন্ন হয়নি: "+e.message);
+   button.disabled=false;
+ }
+}
+
+$("publishBtn").addEventListener("click",createSurvey);
+$("refreshBtn").addEventListener("click",loadSubmissions);
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+   location.href="login.html";
+   return;
+ }
+ if(user.uid!==ADMIN_UID){
+   document.body.innerHTML="<h2 style='padding:20px;color:red'>Access Denied - Admin Only</h2>";
+   return;
+ }
+ allowed=true;
+ await loadSurveys();
+ await loadSubmissions();
+});
 </script>
 </body>
 </html>
