@@ -21,10 +21,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .green{background:#15803d}
 .red{background:#dc2626}
 .gray{background:#475569}
-.status{padding:10px;border-radius:8px;background:#eff6ff;margin:10px 0;line-height:1.6}
 .success{color:#15803d}
-.error{color:#b91c1c}
-.small{font-size:13px;color:#64748b}
+.error{color:#b91c1c;overflow-wrap:anywhere}
+.status{padding:10px;border-radius:8px;background:#eff6ff;margin:10px 0;line-height:1.6}
 .quiz-item{border:1px solid #e2e8f0;padding:15px;border-radius:10px;margin:12px 0}
 hr{border:0;border-top:1px solid #e2e8f0;margin:15px 0}
 .hidden{display:none}
@@ -32,7 +31,6 @@ hr{border:0;border-top:1px solid #e2e8f0;margin:15px 0}
 </head>
 
 <body>
-
 <div class="container">
 
 <header>
@@ -84,19 +82,16 @@ hr{border:0;border-top:1px solid #e2e8f0;margin:15px 0}
 <input id="reward" type="number" min="0" max="10000" step="0.01" placeholder="যেমন: 2" required>
 
 <button type="submit" id="createButton">Create Quiz</button>
-
 </form>
 
 <p id="createMessage"></p>
 </div>
-
 
 <div class="card">
 <h2>📚 All Quizzes</h2>
 <button class="gray" id="refreshQuizzes">Refresh Quizzes</button>
 <div id="quizList">Loading...</div>
 </div>
-
 
 <div class="card">
 <h2>📩 User Quiz Submissions</h2>
@@ -105,15 +100,15 @@ hr{border:0;border-top:1px solid #e2e8f0;margin:15px 0}
 </div>
 
 </div>
-
 </div>
-
 
 <script type="module">
 
-import {auth,db} from "./firebase.js";
+/* FIREBASE CONNECTION */
+import app from "./firebase.js";
 
 import {
+ getFirestore,
  collection,
  doc,
  getDoc,
@@ -125,23 +120,26 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 import {
+ getAuth,
  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 
+/* IMPORTANT: Get Auth and Database from the same Firebase App */
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-const ADMIN_UID="J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
+const ADMIN_UID = "J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
 
-const adminStatus=document.getElementById("adminStatus");
-const adminArea=document.getElementById("adminArea");
-const createMessage=document.getElementById("createMessage");
-const quizList=document.getElementById("quizList");
-const submissionList=document.getElementById("submissionList");
+const adminStatus = document.getElementById("adminStatus");
+const adminArea = document.getElementById("adminArea");
+const createMessage = document.getElementById("createMessage");
+const quizList = document.getElementById("quizList");
+const submissionList = document.getElementById("submissionList");
 
-let adminUser=null;
-
+let adminUser = null;
 
 function safe(value){
- return String(value??"").replace(/[&<>"']/g,function(c){
+ return String(value ?? "").replace(/[&<>"']/g,function(c){
   return {
    "&":"&amp;",
    "<":"&lt;",
@@ -152,58 +150,46 @@ function safe(value){
  });
 }
 
-
 function showError(element,error){
  console.error(error);
- element.innerHTML=
-  '<p class="error">Error: '+safe(error.message)+'</p>';
+ element.innerHTML =
+  '<p class="error">Error: '+safe(error.message || error)+'</p>';
 }
 
-
 /* ADMIN LOGIN */
-
 onAuthStateChanged(auth,async function(user){
 
  if(!user){
-
-  adminStatus.innerHTML=
-   '<span class="error">আপনি Login করেননি।</span>';
-
+  adminUser=null;
+  adminStatus.innerHTML='<span class="error">আপনি Login করেননি।</span>';
   adminArea.classList.add("hidden");
   return;
-
  }
 
- if(user.uid!==ADMIN_UID){
-
-  adminStatus.innerHTML=
-   '<span class="error">Access Denied: আপনি Admin নন।</span>';
-
+ if(user.uid !== ADMIN_UID){
+  adminUser=null;
+  adminStatus.innerHTML='<span class="error">Access Denied: আপনি Admin নন।</span>';
   adminArea.classList.add("hidden");
   return;
-
  }
 
  adminUser=user;
-
- adminStatus.innerHTML=
-  '<span class="success">✅ Admin Login Successful</span>';
-
+ adminStatus.innerHTML='<span class="success">✅ Admin Login Successful</span>';
  adminArea.classList.remove("hidden");
 
  await loadQuizzes();
  await loadSubmissions();
-
 });
 
-
 /* CREATE QUIZ */
-
 document.getElementById("createQuizForm").addEventListener("submit",async function(e){
 
  e.preventDefault();
 
- if(!adminUser || adminUser.uid!==ADMIN_UID)return;
+ if(!adminUser || adminUser.uid !== ADMIN_UID){
+  createMessage.innerHTML='<span class="error">Admin Login প্রয়োজন।</span>';
+  return;
+ }
 
  const title=document.getElementById("title").value.trim();
  const question=document.getElementById("question").value.trim();
@@ -215,45 +201,34 @@ document.getElementById("createQuizForm").addEventListener("submit",async functi
   document.getElementById("option4").value.trim()
  ];
 
- const correctIndex=Number(document.getElementById("correctAnswer").value);
+ const correctValue=document.getElementById("correctAnswer").value;
+ const correctIndex=Number(correctValue);
  const reward=Number(document.getElementById("reward").value);
 
  if(!title || !question || options.some(x=>!x)){
-
-  createMessage.innerHTML=
-   '<span class="error">সব ঘর পূরণ করুন।</span>';
-
+  createMessage.innerHTML='<span class="error">সব ঘর পূরণ করুন।</span>';
   return;
  }
 
- if(!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>3){
-
-  createMessage.innerHTML=
-   '<span class="error">সঠিক উত্তর নির্বাচন করুন।</span>';
-
+ if(correctValue==="" || !Number.isInteger(correctIndex) || correctIndex<0 || correctIndex>3){
+  createMessage.innerHTML='<span class="error">সঠিক উত্তর নির্বাচন করুন।</span>';
   return;
  }
 
  if(new Set(options).size!==4){
-
-  createMessage.innerHTML=
-   '<span class="error">চারটি Option আলাদা হতে হবে।</span>';
-
+  createMessage.innerHTML='<span class="error">চারটি Option আলাদা হতে হবে।</span>';
   return;
  }
 
- if(!Number.isFinite(reward)||reward<0||reward>10000){
-
-  createMessage.innerHTML=
-   '<span class="error">সঠিক Reward Amount লিখুন।</span>';
-
+ if(!Number.isFinite(reward) || reward<0 || reward>10000){
+  createMessage.innerHTML='<span class="error">সঠিক Reward Amount লিখুন।</span>';
   return;
  }
 
  const button=document.getElementById("createButton");
-
  button.disabled=true;
  button.textContent="Creating...";
+ createMessage.textContent="";
 
  try{
 
@@ -278,36 +253,24 @@ document.getElementById("createQuizForm").addEventListener("submit",async functi
 
   await batch.commit();
 
-  createMessage.innerHTML=
-   '<span class="success">✅ Quiz সফলভাবে তৈরি হয়েছে।</span>';
-
+  createMessage.innerHTML='<span class="success">✅ Quiz সফলভাবে তৈরি হয়েছে।</span>';
   document.getElementById("createQuizForm").reset();
 
   await loadQuizzes();
 
  }catch(error){
-
   showError(createMessage,error);
-
  }finally{
-
   button.disabled=false;
   button.textContent="Create Quiz";
-
  }
-
 });
 
-
 /* REFRESH BUTTONS */
-
 document.getElementById("refreshQuizzes").addEventListener("click",loadQuizzes);
-
 document.getElementById("refreshSubmissions").addEventListener("click",loadSubmissions);
 
-
 /* LOAD QUIZZES */
-
 async function loadQuizzes(){
 
  quizList.innerHTML="Loading...";
@@ -317,10 +280,8 @@ async function loadQuizzes(){
   const snap=await getDocs(collection(db,"quizzes"));
 
   if(snap.empty){
-
    quizList.innerHTML="<p>এখনও কোনো Quiz তৈরি করা হয়নি।</p>";
    return;
-
   }
 
   quizList.innerHTML="";
@@ -328,7 +289,6 @@ async function loadQuizzes(){
   snap.forEach(item=>{
 
    const q=item.data();
-
    const div=document.createElement("div");
    div.className="quiz-item";
 
@@ -336,9 +296,9 @@ async function loadQuizzes(){
     <h3>${safe(q.title)}</h3>
     <p>${safe(q.question)}</p>
     <p>Reward: ₹${Number(q.reward||0).toFixed(2)}</p>
-    <p>Status: ${q.active?"Active":"Inactive"}</p>
-    <button class="${q.active?"red":"green"}">
-     ${q.active?"Deactivate":"Activate"}
+    <p>Status: ${q.active ? "Active" : "Inactive"}</p>
+    <button class="${q.active ? "red" : "green"}">
+     ${q.active ? "Deactivate" : "Activate"}
     </button>
    `;
 
@@ -349,35 +309,23 @@ async function loadQuizzes(){
     this.disabled=true;
 
     try{
-
      await updateDoc(doc(db,"quizzes",item.id),{
       active:!q.active
      });
-
      await loadQuizzes();
-
     }catch(error){
-
      alert("Update Error: "+error.message);
      this.disabled=false;
-
     }
-
    });
-
   });
 
  }catch(error){
-
   showError(quizList,error);
-
  }
-
 }
 
-
 /* LOAD SUBMISSIONS */
-
 async function loadSubmissions(){
 
  submissionList.innerHTML="Loading...";
@@ -387,12 +335,8 @@ async function loadSubmissions(){
   const snap=await getDocs(collection(db,"quizSubmissions"));
 
   if(snap.empty){
-
-   submissionList.innerHTML=
-    "<p>এখনও কোনো User উত্তর জমা দেয়নি।</p>";
-
+   submissionList.innerHTML="<p>এখনও কোনো User উত্তর জমা দেয়নি।</p>";
    return;
-
   }
 
   submissionList.innerHTML="";
@@ -400,35 +344,29 @@ async function loadSubmissions(){
   for(const item of snap.docs){
 
    const s=item.data();
-
-   let quizTitle=s.quizId;
-
-   try{
-
-    const quizSnap=await getDoc(doc(db,"quizzes",s.quizId));
-
-    if(quizSnap.exists()){
-     quizTitle=quizSnap.data().title;
-    }
-
-   }catch(error){}
-
-
+   let quizTitle=s.quizId || "Unknown Quiz";
    let correctAnswer="পাওয়া যায়নি";
 
    try{
+    const quizSnap=await getDoc(doc(db,"quizzes",s.quizId));
+    if(quizSnap.exists()){
+     quizTitle=quizSnap.data().title;
+    }
+   }catch(error){
+    console.error("Quiz read error:",error);
+   }
 
+   try{
     const answerSnap=await getDoc(doc(db,"quizAnswers",s.quizId));
-
     if(answerSnap.exists()){
      correctAnswer=answerSnap.data().correctAnswer;
     }
-
-   }catch(error){}
-
+   }catch(error){
+    console.error("Answer read error:",error);
+   }
 
    const isCorrect=s.answer===correctAnswer;
-   const status=s.status||"pending";
+   const status=s.status || "pending";
 
    const div=document.createElement("div");
    div.className="quiz-item";
@@ -436,20 +374,13 @@ async function loadSubmissions(){
    let actions="";
 
    if(status==="pending"){
-
     actions=`
      <button class="green approveBtn">Approve & Add Reward</button>
      <button class="red rejectBtn">Reject</button>
     `;
-
    }else{
-
-    actions=`
-     <p class="status">Status: <b>${safe(status)}</b></p>
-    `;
-
+    actions=`<p class="status">Status: <b>${safe(status)}</b></p>`;
    }
-
 
    div.innerHTML=`
     <h3>${safe(quizTitle)}</h3>
@@ -458,15 +389,14 @@ async function loadSubmissions(){
     <p><b>Correct Answer:</b> ${safe(correctAnswer)}</p>
     <p><b>Reward:</b> ₹${Number(s.reward||0).toFixed(2)}</p>
     <p><b>Result:</b> ${
-     isCorrect?
-     '<span class="success">সঠিক উত্তর</span>':
-     '<span class="error">ভুল উত্তর</span>'
+     isCorrect
+     ? '<span class="success">সঠিক উত্তর</span>'
+     : '<span class="error">ভুল উত্তর</span>'
     }</p>
     ${actions}
    `;
 
    submissionList.appendChild(div);
-
 
    if(status==="pending"){
 
@@ -474,12 +404,9 @@ async function loadSubmissions(){
     const rejectBtn=div.querySelector(".rejectBtn");
 
     if(!isCorrect){
-
      approveBtn.disabled=true;
      approveBtn.textContent="ভুল উত্তর - Approve করা যাবে না";
-
     }
-
 
     approveBtn.addEventListener("click",async function(){
 
@@ -491,24 +418,15 @@ async function loadSubmissions(){
      rejectBtn.disabled=true;
 
      try{
-
       await approveSubmission(item.id);
-
       alert("✅ Approved! Reward Wallet-এ যোগ হয়েছে।");
-
       await loadSubmissions();
-
      }catch(error){
-
       alert("Approve Error: "+error.message);
-
       approveBtn.disabled=false;
       rejectBtn.disabled=false;
-
      }
-
     });
-
 
     rejectBtn.addEventListener("click",async function(){
 
@@ -518,39 +436,24 @@ async function loadSubmissions(){
      rejectBtn.disabled=true;
 
      try{
-
       await rejectSubmission(item.id);
-
       alert("Submission Rejected.");
-
       await loadSubmissions();
-
      }catch(error){
-
       alert("Reject Error: "+error.message);
-
       approveBtn.disabled=false;
       rejectBtn.disabled=false;
-
      }
-
     });
-
    }
-
   }
 
  }catch(error){
-
   showError(submissionList,error);
-
  }
-
 }
 
-
 /* APPROVE AND ADD WALLET REWARD */
-
 async function approveSubmission(submissionId){
 
  const submissionRef=doc(db,"quizSubmissions",submissionId);
@@ -576,9 +479,7 @@ async function approveSubmission(submissionId){
    throw new Error("Correct Answer পাওয়া যায়নি।");
   }
 
-  const correctAnswer=answerSnap.data().correctAnswer;
-
-  if(s.answer!==correctAnswer){
+  if(s.answer!==answerSnap.data().correctAnswer){
    throw new Error("ভুল উত্তর। Reward দেওয়া যাবে না।");
   }
 
@@ -591,7 +492,7 @@ async function approveSubmission(submissionId){
 
   const amount=Number(s.reward);
 
-  if(!Number.isFinite(amount)||amount<0){
+  if(!Number.isFinite(amount) || amount<0){
    throw new Error("Reward Amount ভুল।");
   }
 
@@ -620,12 +521,9 @@ async function approveSubmission(submissionId){
   });
 
  });
-
 }
 
-
 /* REJECT SUBMISSION */
-
 async function rejectSubmission(submissionId){
 
  const submissionRef=doc(db,"quizSubmissions",submissionId);
@@ -648,10 +546,8 @@ async function rejectSubmission(submissionId){
   });
 
  });
-
 }
 
 </script>
-
 </body>
 </html>
