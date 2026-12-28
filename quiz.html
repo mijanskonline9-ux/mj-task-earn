@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Quiz - MJ TASK EARN</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
@@ -14,13 +15,19 @@ header p{color:#dbeafe}
 .container{max-width:600px;margin:auto;padding:18px}
 .back{color:#0878d1;text-decoration:none}
 .card{background:white;padding:20px;border-radius:14px;margin:18px 0;box-shadow:0 3px 12px #0000000c}
-.option{display:block;background:#f1f5f9;padding:13px;margin:10px 0;border-radius:9px;cursor:pointer}
+.option{display:block;background:#f1f5f9;padding:13px;margin:10px 0;border-radius:9px;cursor:pointer;border:1px solid transparent}
+.option:has(input:checked){border-color:#0878d1;background:#eaf4ff}
 .option input{margin-right:8px}
-button{background:#0878d1;color:white;border:0;padding:13px 20px;border-radius:8px;font-size:15px}
-#result{font-size:18px;font-weight:bold;color:#0878d1}
+button{background:#0878d1;color:white;border:0;padding:13px 20px;border-radius:8px;font-size:15px;cursor:pointer;width:100%;font-weight:bold}
+button:disabled{opacity:.6;cursor:not-allowed}
+.reward{color:#087443;font-weight:bold}
+.status{padding:12px;border-radius:9px;background:#eff6ff;margin-top:12px;line-height:1.6}
 .notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
+.error{color:#b91c1c}
+.empty{text-align:center;color:#64748b;padding:20px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -29,80 +36,324 @@ button{background:#0878d1;color:white;border:0;padding:13px 20px;border-radius:8
 </header>
 
 <div class="container">
+
 <a class="back" href="index.html">← Back to Home</a>
 
 <div class="card">
 <h2>Welcome to Quiz</h2>
-<p>সঠিক উত্তর নির্বাচন করুন এবং নিজের স্কোর দেখুন।</p>
-<p><b>Questions:</b> 5</p>
-<p><b>Reward:</b> Demo - ₹0</p>
-<button onclick="startQuiz()">Start Quiz</button>
+<p>সঠিক উত্তর নির্বাচন করুন এবং Reward জেতার সুযোগ নিন।</p>
+<p><b>আপনার Wallet:</b>
+<span id="wallet" class="reward">লোড হচ্ছে...</span></p>
 </div>
 
-<div class="card" id="quizBox" style="display:none">
-<h3 id="questionNumber"></h3>
-<h3 id="question"></h3>
-<div id="options"></div>
-<button onclick="nextQuestion()">Next Question</button>
-</div>
+<div id="message"></div>
 
-<div class="card" id="resultBox" style="display:none">
-<h2>Quiz Result 🏆</h2>
-<p id="result"></p>
-<button onclick="startQuiz()">Play Again</button>
+<h2>Available Quizzes</h2>
+
+<div id="quizList">
+<div class="empty">Quiz লোড হচ্ছে...</div>
 </div>
 
 <div class="notice">
-⚠️ এটি Demo Quiz। বর্তমানে কোনো বাস্তব অর্থ বা Reward দেওয়া হচ্ছে না। Quiz Score শুধু এই পেজে দেখানো হবে।
+⚠️ Quiz জমা দেওয়ার পর Admin আপনার উত্তর যাচাই করবেন। Approved হলে Reward Wallet-এ যোগ হবে। Reward প্রদানের জন্য পর্যাপ্ত অর্থায়ন থাকা প্রয়োজন।
 </div>
+
 </div>
 
-<script>
-const questions=[
-{q:"বাংলাদেশের রাজধানী কোনটি?",o:["ঢাকা","কলকাতা","দিল্লি","মুম্বাই"],a:0},
-{q:"সূর্য কোন দিকে ওঠে?",o:["পশ্চিম","উত্তর","পূর্ব","দক্ষিণ"],a:2},
-{q:"এক সপ্তাহে কত দিন?",o:["৫ দিন","৬ দিন","৭ দিন","৮ দিন"],a:2},
-{q:"পৃথিবীর উপগ্রহ কোনটি?",o:["সূর্য","চাঁদ","মঙ্গল","শুক্র"],a:1},
-{q:"পানির রাসায়নিক সংকেত কী?",o:["CO2","O2","H2O","NaCl"],a:2}
-];
+<script type="module">
 
-let current=0,score=0,selected=-1;
+import {auth,db} from "./firebase.js";
 
-function startQuiz(){
-current=0;score=0;
-document.getElementById("resultBox").style.display="none";
-document.getElementById("quizBox").style.display="block";
-showQuestion();
+import {
+ collection,
+ query,
+ where,
+ getDocs,
+ doc,
+ getDoc,
+ setDoc,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+
+const walletEl=document.getElementById("wallet");
+const quizList=document.getElementById("quizList");
+const message=document.getElementById("message");
+
+let currentUser=null;
+
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,function(c){
+  return {
+   "&":"&amp;",
+   "<":"&lt;",
+   ">":"&gt;",
+   '"':"&quot;",
+   "'":"&#39;"
+  }[c];
+ });
 }
 
-function showQuestion(){
-selected=-1;
-let q=questions[current];
-document.getElementById("questionNumber").textContent="Question "+(current+1)+" / "+questions.length;
-document.getElementById("question").textContent=q.q;
-let html="";
-q.o.forEach((option,i)=>{
-html+='<label class="option"><input type="radio" name="answer" value="'+i+'"> '+option+'</label>';
+
+/* LOAD WALLET */
+
+async function loadWallet(){
+
+ try{
+
+  const userRef=doc(db,"users",currentUser.uid);
+  const snap=await getDoc(userRef);
+
+  if(snap.exists()){
+   const balance=Number(snap.data().walletBalance||0);
+   walletEl.textContent="₹"+balance.toFixed(2);
+  }else{
+   walletEl.textContent="₹0.00";
+  }
+
+ }catch(error){
+
+  console.error(error);
+  walletEl.textContent="লোড করা যায়নি";
+
+ }
+
+}
+
+
+/* LOAD QUIZZES */
+
+async function loadQuizzes(){
+
+ quizList.innerHTML=
+  '<div class="empty">Quiz লোড হচ্ছে...</div>';
+
+ try{
+
+  const quizQuery=query(
+   collection(db,"quizzes"),
+   where("active","==",true)
+  );
+
+  const quizSnap=await getDocs(quizQuery);
+
+  if(quizSnap.empty){
+
+   quizList.innerHTML=
+    '<div class="card empty">এখন কোনো Active Quiz নেই। পরে আবার আসুন।</div>';
+
+   return;
+  }
+
+
+  const submissionQuery=query(
+   collection(db,"quizSubmissions"),
+   where("userId","==",currentUser.uid)
+  );
+
+  const submissionSnap=await getDocs(submissionQuery);
+
+  const submitted={};
+
+  submissionSnap.forEach(item=>{
+
+   const data=item.data();
+   submitted[data.quizId]=data;
+
+  });
+
+
+  quizList.innerHTML="";
+
+
+  quizSnap.forEach(item=>{
+
+   const quiz=item.data();
+   const quizId=item.id;
+   const old=submitted[quizId];
+
+   const card=document.createElement("div");
+   card.className="card";
+
+   let html=`
+    <h3>${safe(quiz.title)}</h3>
+    <p>${safe(quiz.question)}</p>
+    <p class="reward">
+     🏆 Reward: ₹${Number(quiz.reward).toFixed(2)}
+    </p>
+   `;
+
+
+   if(old){
+
+    let statusText="Pending";
+
+    if(old.status==="approved"){
+     statusText="Approved";
+    }
+
+    if(old.status==="rejected"){
+     statusText="Rejected";
+    }
+
+    html+=`
+     <div class="status">
+      <b>আপনার উত্তর:</b>
+      ${safe(old.answer)}
+      <br>
+      <b>Status:</b> ${statusText}
+     </div>
+    `;
+
+   }else{
+
+    html+=`
+     <form class="quizForm">
+      <div class="options">
+    `;
+
+    (quiz.options||[]).forEach((option,index)=>{
+
+     html+=`
+      <label class="option">
+       <input
+        type="radio"
+        name="answer"
+        value="${safe(option)}"
+        required
+       >
+       ${safe(option)}
+      </label>
+     `;
+
+    });
+
+    html+=`
+      </div>
+      <button type="submit">Submit Answer</button>
+     </form>
+    `;
+
+   }
+
+
+   card.innerHTML=html;
+   quizList.appendChild(card);
+
+
+   if(!old){
+
+    const form=card.querySelector(".quizForm");
+
+    form.addEventListener("submit",async function(e){
+
+     e.preventDefault();
+
+     const selected=form.querySelector(
+      'input[name="answer"]:checked'
+     );
+
+     if(!selected){
+
+      message.innerHTML=
+       '<p class="error">একটি উত্তর নির্বাচন করুন।</p>';
+
+      return;
+     }
+
+     const button=form.querySelector("button");
+
+     button.disabled=true;
+     button.textContent="Submitting...";
+
+     try{
+
+      const submissionId=quizId+"_"+currentUser.uid;
+
+      const submissionRef=doc(
+       db,
+       "quizSubmissions",
+       submissionId
+      );
+
+      await setDoc(submissionRef,{
+
+       userId:currentUser.uid,
+       quizId:quizId,
+       answer:selected.value,
+       reward:Number(quiz.reward),
+       status:"pending",
+       createdAt:serverTimestamp()
+
+      });
+
+
+      message.innerHTML=`
+       <div class="status reward">
+        ✅ আপনার উত্তর সফলভাবে জমা হয়েছে।
+        Admin যাচাই করবেন।
+       </div>
+      `;
+
+      await loadQuizzes();
+
+     }catch(error){
+
+      console.error(error);
+
+      message.innerHTML=
+       '<p class="error">উত্তর জমা হয়নি: '+
+       safe(error.message)+'</p>';
+
+      button.disabled=false;
+      button.textContent="Submit Answer";
+
+     }
+
+    });
+
+   }
+
+  });
+
+
+ }catch(error){
+
+  console.error(error);
+
+  quizList.innerHTML=
+   '<div class="card error">Quiz লোড করা যায়নি: '+
+   safe(error.message)+'</div>';
+
+ }
+
+}
+
+
+/* LOGIN CHECK */
+
+onAuthStateChanged(auth,async function(user){
+
+ if(!user){
+
+  location.href="login.html";
+  return;
+
+ }
+
+ currentUser=user;
+
+ await loadWallet();
+ await loadQuizzes();
+
 });
-document.getElementById("options").innerHTML=html;
-}
 
-function nextQuestion(){
-let selectedOption=document.querySelector('input[name="answer"]:checked');
-if(!selectedOption){
-alert("একটি উত্তর নির্বাচন করুন।");
-return;
-}
-if(Number(selectedOption.value)===questions[current].a)score++;
-current++;
-if(current<questions.length){
-showQuestion();
-}else{
-document.getElementById("quizBox").style.display="none";
-document.getElementById("resultBox").style.display="block";
-document.getElementById("result").textContent="আপনার স্কোর: "+score+" / "+questions.length;
-}
-}
 </script>
+
 </body>
 </html>
