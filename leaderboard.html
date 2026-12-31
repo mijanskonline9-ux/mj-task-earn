@@ -3,100 +3,114 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leaderboard - MJ TASK EARN</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
-header{background:linear-gradient(135deg,#102b63,#0878d1);color:white;padding:25px 18px;border-radius:0 0 22px 22px}
-header h1{margin:0}
-header p{color:#dbeafe}
-.container{max-width:600px;margin:auto;padding:18px}
-.back{color:#0878d1;text-decoration:none}
-.card{background:white;padding:20px;border-radius:14px;margin:17px 0;box-shadow:0 3px 12px #0000000c}
-.rank{display:flex;align-items:center;justify-content:space-between;padding:15px;background:#f8fafc;border-radius:10px;margin:10px 0}
-.left{display:flex;align-items:center;gap:12px}
-.number{font-size:23px}
-.name{font-weight:bold}
-.points{color:#0878d1;font-weight:bold}
-.top{text-align:center;background:#e0f2fe;padding:20px;border-radius:13px}
-.top .medal{font-size:42px}
-.notice{background:#fff7ed;color:#9a3412;padding:14px;border-radius:10px;font-size:13px;line-height:1.5}
+body{margin:0;padding:15px;background:#eef4fb;font-family:Arial,sans-serif;color:#1e293b}
+.container{max-width:700px;margin:auto}
+header{background:linear-gradient(135deg,#102b63,#2563eb);color:white;padding:25px;border-radius:16px;text-align:center}
+.card{background:white;padding:16px;border-radius:13px;margin-top:15px;box-shadow:0 3px 12px #00000010}
+.item{display:flex;align-items:center;gap:12px;padding:14px 5px;border-bottom:1px solid #e5e7eb}
+.rank{width:38px;height:38px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:bold}
+.name{flex:1;font-weight:bold;overflow-wrap:anywhere}
+.points{font-weight:bold;color:#2563eb}
+.first .rank{background:#facc15}
+.second .rank{background:#cbd5e1}
+.third .rank{background:#d6a077}
+button{width:100%;padding:13px;border:0;border-radius:9px;background:#2563eb;color:white;font-size:16px;font-weight:bold;margin-top:12px}
+a{display:block;text-align:center;margin-top:18px;color:#2563eb;text-decoration:none}
+#status{text-align:center;padding:15px;color:#64748b}
 </style>
 </head>
 <body>
-
+<div class="container">
 <header>
-<h1>🏆 Leaderboard</h1>
-<p>MJ TASK EARN - Top Members</p>
+<h2>🏆 Leaderboard</h2>
+<p>MJ TASK EARN</p>
+<p>Top Users Ranking</p>
 </header>
 
-<div class="container">
-<a class="back" href="index.html">← Back to Home</a>
-
 <div class="card">
-<h2 style="text-align:center">Top Performers</h2>
-<div class="top">
-<div class="medal">🥇</div>
-<h2>Coming Soon</h2>
-<p>Top Member</p>
-</div>
+<h3>🏅 Top 100 Users</h3>
+<div id="status">Ranking লোড হচ্ছে...</div>
+<div id="ranking"></div>
+<button onclick="loadRanking()">Refresh Ranking</button>
 </div>
 
-<div class="card">
-<h2>🏆 Top Earners Ranking</h2>
-
-<div class="rank">
-<div class="left">
-<span class="number">🥇</span>
-<div><div class="name">Member 1</div><small>Demo User</small></div>
-</div>
-<div class="points">0 Points</div>
+<a href="dashboard.html">← Back to Dashboard</a>
 </div>
 
-<div class="rank">
-<div class="left">
-<span class="number">🥈</span>
-<div><div class="name">Member 2</div><small>Demo User</small></div>
-</div>
-<div class="points">0 Points</div>
-</div>
+<script type="module">
+import { db } from "./firebase.js";
 
-<div class="rank">
-<div class="left">
-<span class="number">🥉</span>
-<div><div class="name">Member 3</div><small>Demo User</small></div>
-</div>
-<div class="points">0 Points</div>
-</div>
+import {
+ collection,
+ getDocs,
+ query,
+ orderBy,
+ limit
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-<div class="rank">
-<div class="left">
-<span class="number">4</span>
-<div><div class="name">Member 4</div><small>Demo User</small></div>
-</div>
-<div class="points">0 Points</div>
-</div>
+const ranking = document.getElementById("ranking");
+const status = document.getElementById("status");
 
-<div class="rank">
-<div class="left">
-<span class="number">5</span>
-<div><div class="name">Member 5</div><small>Demo User</small></div>
-</div>
-<div class="points">0 Points</div>
-</div>
-</div>
+async function loadRanking(){
+ ranking.innerHTML = "";
+ status.textContent = "Ranking লোড হচ্ছে...";
 
-<div class="card">
-<h2>My Ranking</h2>
-<p>Your Rank: <b>Not Available</b></p>
-<p>Your Points: <b>0</b></p>
-</div>
+ try{
+  const q = query(
+   collection(db,"leaderboard"),
+   orderBy("points","desc"),
+   limit(100)
+  );
 
-<div class="notice">
-⚠️ এটি Demo Leaderboard। বর্তমানে কোনো বাস্তব User Ranking বা Earning Data সংযুক্ত নেই। বাস্তব Ranking-এর জন্য Firebase Database সংযোগ করতে হবে।
-</div>
-</div>
+  const snapshot = await getDocs(q);
 
+  if(snapshot.empty){
+   status.textContent = "এখনও কোনো Ranking তৈরি হয়নি।";
+   return;
+  }
+
+  status.textContent = "";
+
+  let position = 0;
+
+  snapshot.forEach(item => {
+   position++;
+
+   const data = item.data();
+
+   const row = document.createElement("div");
+   row.className = "item " +
+    (position===1 ? "first" : position===2 ? "second" : position===3 ? "third" : "");
+
+   const rank = document.createElement("div");
+   rank.className = "rank";
+   rank.textContent = position===1 ? "🥇" :
+    position===2 ? "🥈" :
+    position===3 ? "🥉" : position;
+
+   const name = document.createElement("div");
+   name.className = "name";
+   name.textContent = data.displayName || "User";
+
+   const points = document.createElement("div");
+   points.className = "points";
+   points.textContent = "₹" + Number(data.points || 0).toFixed(2);
+
+   row.append(rank,name,points);
+   ranking.appendChild(row);
+  });
+
+ }catch(error){
+  console.error(error);
+  status.textContent = "সমস্যা হয়েছে: " + error.message;
+ }
+}
+
+loadRanking();
+</script>
 </body>
 </html>
