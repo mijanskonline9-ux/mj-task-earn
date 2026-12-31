@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leaderboard Admin - MJ TASK EARN</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:15px;
+ background:#eef4fb;
+ font-family:Arial,sans-serif;
+ color:#1e293b
+}
+.container{max-width:750px;margin:auto}
+header{
+ background:linear-gradient(135deg,#102b63,#2563eb);
+ color:white;padding:22px;border-radius:15px;
+ text-align:center;margin-bottom:18px
+}
+.card{
+ background:white;padding:18px;border-radius:13px;
+ margin-bottom:15px;box-shadow:0 3px 12px #00000010
+}
+button{
+ width:100%;padding:14px;border:0;border-radius:9px;
+ background:#2563eb;color:white;font-size:16px;
+ font-weight:bold;margin-top:12px;cursor:pointer
+}
+.secondary{background:#475569}
+.status{margin-top:14px;font-size:14px;line-height:1.6}
+a{color:#2563eb;text-decoration:none}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+<h2>🏆 Leaderboard Admin</h2>
+<p>MJ TASK EARN</p>
+</header>
+
+<div class="card">
+<h3>Ranking Management</h3>
+<p>
+সব User-এর বর্তমান Wallet Balance অনুযায়ী
+Leaderboard আপডেট করুন।
+</p>
+
+<button id="updateBtn">Update Leaderboard</button>
+<button class="secondary" onclick="location.href='admin.html'">
+Back to Admin
+</button>
+
+<div class="status" id="status">
+Admin Login যাচাই হচ্ছে...
+</div>
+</div>
+
+<div class="card">
+<h3>Leaderboard</h3>
+<a href="leaderboard.html">View Public Leaderboard →</a>
+</div>
+
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase.js";
+
+import {
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+import {
+ collection,
+ getDocs,
+ doc,
+ setDoc,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+const ADMIN_UID = "J0YCyEu0qShgbB9Ey4dOpUS9a5q2";
+
+const statusBox = document.getElementById("status");
+const updateBtn = document.getElementById("updateBtn");
+
+let adminReady = false;
+
+onAuthStateChanged(auth, user => {
+ if(!user){
+  adminReady = false;
+  statusBox.textContent = "প্রথমে Admin Login করুন।";
+  updateBtn.disabled = true;
+  return;
+ }
+
+ if(user.uid !== ADMIN_UID){
+  adminReady = false;
+  statusBox.textContent = "আপনার Admin Permission নেই।";
+  updateBtn.disabled = true;
+  return;
+ }
+
+ adminReady = true;
+ updateBtn.disabled = false;
+ statusBox.textContent = "Admin Login সফল হয়েছে। এখন Update করতে পারবেন।";
+});
+
+updateBtn.addEventListener("click", async () => {
+ if(!adminReady){
+  statusBox.textContent = "Admin Login পাওয়া যায়নি।";
+  return;
+ }
+
+ updateBtn.disabled = true;
+ statusBox.textContent = "Leaderboard আপডেট হচ্ছে...";
+
+ try{
+  const usersSnapshot = await getDocs(collection(db,"users"));
+
+  let users = [];
+
+  usersSnapshot.forEach(userDoc => {
+   const data = userDoc.data();
+
+   const balance = Number(data.walletBalance || 0);
+
+   users.push({
+    uid:userDoc.id,
+    displayName:data.displayName || "User",
+    points:Number.isFinite(balance) ? Math.max(0,balance) : 0
+   });
+  });
+
+  users.sort((a,b) => b.points - a.points);
+
+  // Firestore batch limit এড়াতে 400টি করে লেখা হবে
+  let updated = 0;
+
+  for(let i=0;i<users.length;i+=400){
+   const group = users.slice(i,i+400);
+
+   await Promise.all(group.map(user => {
+    return setDoc(
+     doc(db,"leaderboard",user.uid),
+     {
+      displayName:user.displayName,
+      points:user.points,
+      updatedAt:serverTimestamp()
+     }
+    );
+   }));
+
+   updated += group.length;
+  }
+
+  statusBox.textContent =
+   "সফলভাবে Leaderboard আপডেট হয়েছে! মোট User: " + updated;
+
+ }catch(error){
+  console.error(error);
+  statusBox.textContent =
+   "সমস্যা হয়েছে: " + error.message;
+ }
+
+ updateBtn.disabled = false;
+});
+</script>
+
+</body>
+</html>
